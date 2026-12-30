@@ -3,6 +3,8 @@ package common
 import (
 	"os"
 	"strings"
+
+	"github.com/wasilak/otelgo/internal"
 )
 
 // IsOtlpProtocolGrpc determines if the OTLP protocol is set to gRPC for a given data type.
@@ -58,3 +60,8 @@ func IsInsecureHTTPEndpoint(signal string) bool {
 
 	return false
 }
+
+// TLSConfig is the TLS configuration accepted by tracing.Config, logs.OtelGoLogsConfig,
+// metrics.OtelGoMetricsConfig and the WithTLS builder methods. It is an alias, so it can be
+// named from outside this module, unlike the internal package that implements it.
+type TLSConfig = internal.TLSConfig

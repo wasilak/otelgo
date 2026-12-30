@@ -3,7 +3,7 @@ package logs
 import (
 	"context"
 
-	"github.com/wasilak/otelgo/internal"
+	"github.com/wasilak/otelgo/common"
 	"go.opentelemetry.io/otel/attribute"
 	sdk "go.opentelemetry.io/otel/sdk/log"
 )
@@ -31,14 +31,14 @@ func (b *LogsBuilder) WithAttributes(attrs ...attribute.KeyValue) *LogsBuilder {
 }
 
 // WithTLS sets the TLS configuration for exporters.
-func (b *LogsBuilder) WithTLS(tlsConfig *internal.TLSConfig) *LogsBuilder {
+func (b *LogsBuilder) WithTLS(tlsConfig *common.TLSConfig) *LogsBuilder {
 	b.config.TLS = tlsConfig
 	return b
 }
 
 // WithTLSInsecure configures the builder to skip TLS verification (insecure mode).
 func (b *LogsBuilder) WithTLSInsecure() *LogsBuilder {
-	b.config.TLS = &internal.TLSConfig{
+	b.config.TLS = &common.TLSConfig{
 		Insecure: true,
 	}
 	return b
@@ -46,7 +46,7 @@ func (b *LogsBuilder) WithTLSInsecure() *LogsBuilder {
 
 // WithTLSCustom configures the builder with custom TLS settings.
 func (b *LogsBuilder) WithTLSCustom(insecure bool, caCertPath, clientCertPath, clientKeyPath, serverName string) *LogsBuilder {
-	b.config.TLS = &internal.TLSConfig{
+	b.config.TLS = &common.TLSConfig{
 		Insecure:       insecure,
 		CACertPath:     caCertPath,
 		ClientCertPath: clientCertPath,

@@ -3,7 +3,7 @@ package metrics
 import (
 	"context"
 
-	"github.com/wasilak/otelgo/internal"
+	"github.com/wasilak/otelgo/common"
 	"go.opentelemetry.io/otel/attribute"
 	sdk "go.opentelemetry.io/otel/sdk/metric"
 )
@@ -31,14 +31,14 @@ func (b *MetricsBuilder) WithAttributes(attrs ...attribute.KeyValue) *MetricsBui
 }
 
 // WithTLS sets the TLS configuration for exporters.
-func (b *MetricsBuilder) WithTLS(tlsConfig *internal.TLSConfig) *MetricsBuilder {
+func (b *MetricsBuilder) WithTLS(tlsConfig *common.TLSConfig) *MetricsBuilder {
 	b.config.TLS = tlsConfig
 	return b
 }
 
 // WithTLSInsecure configures the builder to skip TLS verification (insecure mode).
 func (b *MetricsBuilder) WithTLSInsecure() *MetricsBuilder {
-	b.config.TLS = &internal.TLSConfig{
+	b.config.TLS = &common.TLSConfig{
 		Insecure: true,
 	}
 	return b
@@ -46,7 +46,7 @@ func (b *MetricsBuilder) WithTLSInsecure() *MetricsBuilder {
 
 // WithTLSCustom configures the builder with custom TLS settings.
 func (b *MetricsBuilder) WithTLSCustom(insecure bool, caCertPath, clientCertPath, clientKeyPath, serverName string) *MetricsBuilder {
-	b.config.TLS = &internal.TLSConfig{
+	b.config.TLS = &common.TLSConfig{
 		Insecure:       insecure,
 		CACertPath:     caCertPath,
 		ClientCertPath: clientCertPath,

@@ -11,7 +11,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/wasilak/otelgo/internal"
+	"github.com/wasilak/otelgo/common"
 	"github.com/wasilak/otelgo/logs"
 	"github.com/wasilak/otelgo/metrics"
 	"github.com/wasilak/otelgo/tracing"
@@ -32,7 +32,7 @@ func main() {
 
 	// Create TLS configuration for mutual TLS
 	// In a real application, these paths would point to actual certificate files
-	mTLSTLSConfig := &internal.TLSConfig{
+	mTLSTLSConfig := &common.TLSConfig{
 		Insecure:       false,                               // Never insecure for mTLS
 		CACertPath:     "/path/to/ca-cert.pem",              // CA that issued the server certificate
 		ClientCertPath: "/path/to/client-cert.pem",          // Client certificate

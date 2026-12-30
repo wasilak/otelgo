@@ -11,7 +11,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/wasilak/otelgo/internal"
+	"github.com/wasilak/otelgo/common"
 	"github.com/wasilak/otelgo/logs"
 	"github.com/wasilak/otelgo/metrics"
 	"github.com/wasilak/otelgo/tracing"
@@ -32,7 +32,7 @@ func main() {
 
 	// Create custom TLS configuration with custom CA certificate
 	// In a real application, these paths would point to actual certificate files
-	tlsConfig := &internal.TLSConfig{
+	tlsConfig := &common.TLSConfig{
 		CACertPath: "/path/to/custom-ca.crt",     // Path to your custom CA certificate
 		ServerName: "otel-collector.example.com", // This should match the certificate's Common Name or Subject Alternative Name
 		// Insecure: false, // This should be false in production (not set means false by default)

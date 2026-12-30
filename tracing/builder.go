@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/wasilak/otelgo/internal"
+	"github.com/wasilak/otelgo/common"
 	"go.opentelemetry.io/otel/sdk/trace"
 )
 
@@ -45,14 +45,14 @@ func (b *TracingBuilder) WithRuntimeMetrics(enabled bool, interval time.Duration
 }
 
 // WithTLS sets the TLS configuration for exporters.
-func (b *TracingBuilder) WithTLS(tlsConfig *internal.TLSConfig) *TracingBuilder {
+func (b *TracingBuilder) WithTLS(tlsConfig *common.TLSConfig) *TracingBuilder {
 	b.config.TLS = tlsConfig
 	return b
 }
 
 // WithTLSInsecure configures the builder to skip TLS verification (insecure mode).
 func (b *TracingBuilder) WithTLSInsecure() *TracingBuilder {
-	b.config.TLS = &internal.TLSConfig{
+	b.config.TLS = &common.TLSConfig{
 		Insecure: true,
 	}
 	return b
@@ -60,7 +60,7 @@ func (b *TracingBuilder) WithTLSInsecure() *TracingBuilder {
 
 // WithTLSCustom configures the builder with custom TLS settings.
 func (b *TracingBuilder) WithTLSCustom(insecure bool, caCertPath, clientCertPath, clientKeyPath, serverName string) *TracingBuilder {
-	b.config.TLS = &internal.TLSConfig{
+	b.config.TLS = &common.TLSConfig{
 		Insecure:       insecure,
 		CACertPath:     caCertPath,
 		ClientCertPath: clientCertPath,

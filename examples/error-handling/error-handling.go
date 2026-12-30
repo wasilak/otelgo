@@ -12,7 +12,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/wasilak/otelgo/internal"
+	"github.com/wasilak/otelgo/common"
 	"github.com/wasilak/otelgo/logs"
 	"github.com/wasilak/otelgo/metrics"
 	"github.com/wasilak/otelgo/tracing"
@@ -35,7 +35,7 @@ func main() {
 	fmt.Println("\n--- Safe Initialization with Error Handling ---")
 
 	// Attempt 1: With potentially problematic TLS config (for demonstration)
-	tlsConfigWithErrors := &internal.TLSConfig{
+	tlsConfigWithErrors := &common.TLSConfig{
 		CACertPath:     "/nonexistent/ca-cert.pem", // This will cause an error
 		ClientCertPath: "/nonexistent/client-cert.pem",
 		ClientKeyPath:  "/nonexistent/client-key.pem",
@@ -94,7 +94,7 @@ func main() {
 			attribute.String("service.name", "metrics-error-demo"),
 			attribute.String("purpose", "error-handling"),
 		).
-		WithTLS(&internal.TLSConfig{
+		WithTLS(&common.TLSConfig{
 			// Example of misconfiguration that causes error
 			Insecure:   true,
 			CACertPath: "/some/path", // Can't have both Insecure=true and CA cert
@@ -118,7 +118,7 @@ func main() {
 	tracingCtx, tracerProvider, tracingErr := tracing.NewBuilder().
 		WithHostMetrics(true, 10*time.Second).
 		WithRuntimeMetrics(true, 15*time.Second).
-		WithTLS(&internal.TLSConfig{
+		WithTLS(&common.TLSConfig{
 			CACertPath: "/nonexistent/ca.pem", // Will cause error
 		}).
 		Build(ctx)

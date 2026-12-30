@@ -31,11 +31,11 @@ import (
 // @property {bool} HostMetricsEnabled - A boolean value that indicates whether host metrics are
 // enabled or not.
 type Config struct {
-	HostMetricsEnabled     bool                `json:"host_metrics_enabled"`     // HostMetricsEnabled specifies whether host metrics are enabled. Default is false.
-	HostMetricsInterval    time.Duration       `json:"host_metrics_interval"`    // HostMetricsInterval specifies the interval at which host metrics are collected. Default is 2 seconds.
-	RuntimeMetricsEnabled  bool                `json:"runtime_metrics_enabled"`  // RuntimeMetricsEnabled specifies whether runtime metrics are enabled. Default is false.
-	RuntimeMetricsInterval time.Duration       `json:"runtime_metrics_interval"` // RuntimeMetricsInterval specifies the interval at which runtime metrics are collected. Default is 2 seconds.
-	TLS                    *internal.TLSConfig // TLS specifies the TLS configuration for exporters. Default is nil.
+	HostMetricsEnabled     bool              `json:"host_metrics_enabled"`     // HostMetricsEnabled specifies whether host metrics are enabled. Default is false.
+	HostMetricsInterval    time.Duration     `json:"host_metrics_interval"`    // HostMetricsInterval specifies the interval at which host metrics are collected. Default is 2 seconds.
+	RuntimeMetricsEnabled  bool              `json:"runtime_metrics_enabled"`  // RuntimeMetricsEnabled specifies whether runtime metrics are enabled. Default is false.
+	RuntimeMetricsInterval time.Duration     `json:"runtime_metrics_interval"` // RuntimeMetricsInterval specifies the interval at which runtime metrics are collected. Default is 2 seconds.
+	TLS                    *common.TLSConfig // TLS specifies the TLS configuration for exporters. Default is nil.
 }
 
 // The defaultConfig variable is an instance of the Config struct that specifies the default configuration
@@ -143,10 +143,12 @@ func Init(ctx context.Context, config Config) (context.Context, *trace.TracerPro
 		resource.WithProcess(),
 		resource.WithTelemetrySDK(),
 		resource.WithOS(),
+		// Before WithFromEnv, so OTEL_RESOURCE_ATTRIBUTES wins over this default.
+		resource.WithAttributes(attribute.String("service.version", "v1.0.0")),
 		resource.WithFromEnv(),
-		resource.WithAttributes(attribute.String("service.version", "v1.0.0")), // Default to v1.0.0 for this release
 	)
 	if err != nil {
+		_ = exporter.Shutdown(context.WithoutCancel(ctx))
 		return ctx, nil, err
 	}
 
@@ -160,7 +162,7 @@ func Init(ctx context.Context, config Config) (context.Context, *trace.TracerPro
 	}
 
 	if localConfig.HostMetricsEnabled {
-		mp, err := setupHostMetrics(ctx, res, localConfig.HostMetricsInterval)
+		mp, err := setupHostMetrics(ctx, res, localConfig.HostMetricsInterval, localConfig.TLS)
 		if err != nil {
 			_ = exporter.Shutdown(context.WithoutCancel(ctx))
 			return ctx, nil, fmt.Errorf("failed to set up host metrics: %w", err)
@@ -169,7 +171,7 @@ func Init(ctx context.Context, config Config) (context.Context, *trace.TracerPro
 	}
 
 	if localConfig.RuntimeMetricsEnabled {
-		mp, err := setupRuntimeMetrics(ctx, res, localConfig.RuntimeMetricsInterval)
+		mp, err := setupRuntimeMetrics(ctx, res, localConfig.RuntimeMetricsInterval, localConfig.TLS)
 		if err != nil {
 			shutdownMetrics()
 			_ = exporter.Shutdown(context.WithoutCancel(ctx))
@@ -205,7 +207,7 @@ func Init(ctx context.Context, config Config) (context.Context, *trace.TracerPro
 //   - traceProvider: The provider instance to shut down
 //
 // Returns:
-//   - error: Non-nil if shutdown fails
+//   - error: Non-nil if shutdown fails, nil if traceProvider is nil
 //
 // Example:
 //
@@ -216,6 +218,10 @@ func Init(ctx context.Context, config Config) (context.Context, *trace.TracerPro
 //	}
 //	defer tracing.Shutdown(ctx, provider)
 func Shutdown(ctx context.Context, traceProvider *trace.TracerProvider) error {
+	if traceProvider == nil {
+		return nil
+	}
+
 	metricsErr := ShutdownMetrics(ctx, traceProvider)
 
 	return errors.Join(traceProvider.Shutdown(ctx), metricsErr)

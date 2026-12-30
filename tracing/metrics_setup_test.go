@@ -10,12 +10,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wasilak/otelgo/common"
 	"github.com/wasilak/otelgo/internal/testcollector"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 )
 
-type setupFunc func(ctx context.Context, res *resource.Resource, interval time.Duration) (*sdkmetric.MeterProvider, error)
+type setupFunc func(ctx context.Context, res *resource.Resource, interval time.Duration, tlsCfg *common.TLSConfig) (*sdkmetric.MeterProvider, error)
 
 var setups = []struct {
 	name  string
@@ -36,7 +37,7 @@ var (
 func startSetup(t *testing.T, s setupFunc, interval time.Duration) {
 	t.Helper()
 
-	provider, err := s(t.Context(), resource.Empty(), interval)
+	provider, err := s(t.Context(), resource.Empty(), interval, nil)
 	if err != nil {
 		t.Fatalf("setup error = %v", err)
 	}
@@ -123,7 +124,7 @@ func TestSetupMetricsReturnsErrorOnBadTLS(t *testing.T) {
 					t.Setenv(k, v)
 				}
 
-				provider, err := s.setup(t.Context(), resource.Empty(), time.Second)
+				provider, err := s.setup(t.Context(), resource.Empty(), time.Second, nil)
 				if err == nil {
 					_ = provider.Shutdown(context.WithoutCancel(t.Context()))
 					t.Fatal("expected an error")
