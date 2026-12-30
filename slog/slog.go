@@ -125,6 +125,14 @@ func alignWithOTELSpecs(r slog.Record, span trace.Span) slog.Record {
 		r.AddAttrs(slog.String("TraceFlags", spanCtx.TraceFlags().String()))
 	}
 
+	// Timestamp is when the event occurred, which is the time of the record, not of the span.
+	// slog allows a zero record time, then the best answer is the current time.
+	eventTime := r.Time
+	if eventTime.IsZero() {
+		eventTime = time.Now()
+	}
+	r.AddAttrs(slog.String("Timestamp", eventTime.String()))
+
 	// Convert the span to ReadOnlySpan to access attributes
 	// Spans that are not ReadOnlySpan (for example non-SDK spans) only get the fields below.
 	roSpan, ok := span.(sdktrace.ReadOnlySpan)
@@ -155,7 +163,6 @@ func alignWithOTELSpecs(r slog.Record, span trace.Span) slog.Record {
 			slog.String("SpanName", roSpan.Name()),
 			slog.String("SpanKind", roSpan.SpanKind().String()),
 			slog.String("Resource", roSpan.Resource().String()),
-			slog.String("Timestamp", roSpan.StartTime().String()),
 			// ObservedTimestamp is when the record is observed, not when the span began
 			// (https://opentelemetry.io/docs/specs/otel/logs/data-model/#field-observedtimestamp).
 			// This handler is the first observer, so that moment is now.

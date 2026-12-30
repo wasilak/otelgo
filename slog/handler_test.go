@@ -297,7 +297,7 @@ func TestObservedTimestampIsNotSpanStartTime(t *testing.T) {
 	logger.InfoContext(ctx, "m")
 
 	got := decode(t, buf)
-	start := parseTimeString(t, got["Timestamp"].(string))
+	start := span.(sdktrace.ReadOnlySpan).StartTime()
 	observed := parseTimeString(t, got["ObservedTimestamp"].(string))
 	if observed.Sub(start) < 10*time.Millisecond {
 		t.Errorf("ObservedTimestamp %v is not later than span start %v", observed, start)
@@ -316,4 +316,63 @@ func TestInvalidSpanContextOmitsTraceFields(t *testing.T) {
 		}
 		return true
 	})
+}
+
+// Timestamp is when the event occurred: the time of the slog record, not the span start.
+func TestTimestampIsRecordTime(t *testing.T) {
+	logger, buf := newRecordedLogger(t, slog.LevelInfo)
+	tracer, _ := newTestTracer(t)
+	ctx, span := tracer.Start(t.Context(), "s")
+	defer span.End()
+
+	want := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	record := slog.NewRecord(want, slog.LevelInfo, "m", 0)
+	if err := logger.Handler().Handle(ctx, record); err != nil {
+		t.Fatal(err)
+	}
+
+	got := parseTimeString(t, decode(t, buf)["Timestamp"].(string))
+	if !got.Equal(want) {
+		t.Errorf("Timestamp = %v, want the record time %v", got, want)
+	}
+}
+
+// slog allows a zero record time. Then the event time is not known, so use the current time.
+func TestTimestampFallsBackToNowForZeroRecordTime(t *testing.T) {
+	logger, buf := newRecordedLogger(t, slog.LevelInfo)
+	tracer, _ := newTestTracer(t)
+	ctx, span := tracer.Start(t.Context(), "s")
+	defer span.End()
+
+	before := time.Now().Add(-time.Second)
+	if err := logger.Handler().Handle(ctx, slog.NewRecord(time.Time{}, slog.LevelInfo, "m", 0)); err != nil {
+		t.Fatal(err)
+	}
+
+	got := parseTimeString(t, decode(t, buf)["Timestamp"].(string))
+	if got.Before(before) {
+		t.Errorf("Timestamp = %v, want about now", got)
+	}
+}
+
+// Timestamp does not depend on the span, so spans that are not ReadOnlySpan get it too.
+func TestTimestampPresentForNonReadOnlySpan(t *testing.T) {
+	want := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	span := &mockSpan{isRecording: true}
+
+	out := alignWithOTELSpecs(slog.NewRecord(want, slog.LevelInfo, "m", 0), span)
+
+	var found bool
+	out.Attrs(func(a slog.Attr) bool {
+		if a.Key == "Timestamp" {
+			found = true
+			if got := parseTimeString(t, a.Value.String()); !got.Equal(want) {
+				t.Errorf("Timestamp = %v, want %v", got, want)
+			}
+		}
+		return true
+	})
+	if !found {
+		t.Error("Timestamp missing for a span that is not a ReadOnlySpan")
+	}
 }
