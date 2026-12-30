@@ -131,7 +131,12 @@ func Init(ctx context.Context, config OtelGoLogsConfig) (context.Context, *sdk.L
 			return ctx, nil, fmt.Errorf("failed to create gRPC log exporter: %w", err)
 		}
 	} else {
-		exporter, err = otlploghttp.New(ctx, otlploghttp.WithTLSClientConfig(tlsConfig))
+		httpOpts := []otlploghttp.Option{}
+		if !common.IsInsecureHTTPEndpoint("LOGS") {
+			httpOpts = append(httpOpts, otlploghttp.WithTLSClientConfig(tlsConfig))
+		}
+
+		exporter, err = otlploghttp.New(ctx, httpOpts...)
 		if err != nil {
 			return ctx, nil, fmt.Errorf("failed to create HTTP log exporter: %w", err)
 		}

@@ -116,9 +116,12 @@ func Init(ctx context.Context, config Config) (context.Context, *trace.TracerPro
 			otlptracegrpc.WithDialOption(grpcOpts...),
 		)
 	} else {
-		client = otlptracehttp.NewClient(
-			otlptracehttp.WithTLSClientConfig(tlsConfig),
-		)
+		httpOpts := []otlptracehttp.Option{}
+		if !common.IsInsecureHTTPEndpoint("TRACES") {
+			httpOpts = append(httpOpts, otlptracehttp.WithTLSClientConfig(tlsConfig))
+		}
+
+		client = otlptracehttp.NewClient(httpOpts...)
 	}
 
 	exporter, err := otlptrace.New(ctx, client)

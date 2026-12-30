@@ -52,7 +52,12 @@ func setupHostMetrics(ctx context.Context, res *resource.Resource, interval time
 
 		exp, err = otlpmetricgrpc.New(ctx, otlpmetricgrpc.WithDialOption(grpcOpts...))
 	} else {
-		exp, err = otlpmetrichttp.New(ctx, otlpmetrichttp.WithTLSClientConfig(tlsConfig))
+		httpOpts := []otlpmetrichttp.Option{}
+		if !common.IsInsecureHTTPEndpoint("METRICS") {
+			httpOpts = append(httpOpts, otlpmetrichttp.WithTLSClientConfig(tlsConfig))
+		}
+
+		exp, err = otlpmetrichttp.New(ctx, httpOpts...)
 	}
 	if err != nil {
 		panic(err)

@@ -77,3 +77,41 @@ func TestIsOtlpProtocolGrpc(t *testing.T) {
 		})
 	}
 }
+
+func TestIsInsecureHTTPEndpoint(t *testing.T) {
+	tests := []struct {
+		name string
+		env  map[string]string
+		want bool
+	}{
+		{"nothing set", nil, false},
+		{"http general endpoint", map[string]string{"OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4318"}, true},
+		{"https general endpoint", map[string]string{"OTEL_EXPORTER_OTLP_ENDPOINT": "https://collector:4318"}, false},
+		{"signal endpoint overrides general", map[string]string{
+			"OTEL_EXPORTER_OTLP_ENDPOINT":      "http://localhost:4318",
+			"OTEL_EXPORTER_OTLP_LOGS_ENDPOINT": "https://collector:4318",
+		}, false},
+		{"insecure flag", map[string]string{"OTEL_EXPORTER_OTLP_INSECURE": "true"}, true},
+		{"signal insecure flag overrides general", map[string]string{
+			"OTEL_EXPORTER_OTLP_INSECURE":      "true",
+			"OTEL_EXPORTER_OTLP_LOGS_INSECURE": "false",
+		}, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, k := range []string{
+				"OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
+				"OTEL_EXPORTER_OTLP_INSECURE", "OTEL_EXPORTER_OTLP_LOGS_INSECURE",
+			} {
+				t.Setenv(k, "")
+			}
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
+			if got := IsInsecureHTTPEndpoint("LOGS"); got != tt.want {
+				t.Errorf("IsInsecureHTTPEndpoint() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

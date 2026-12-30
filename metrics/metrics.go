@@ -111,7 +111,12 @@ func Init(ctx context.Context, config OtelGoMetricsConfig) (context.Context, *sd
 			return ctx, nil, fmt.Errorf("failed to create gRPC metrics exporter: %w", err)
 		}
 	} else {
-		exporter, err = otlpmetrichttp.New(ctx, otlpmetrichttp.WithTLSClientConfig(tlsConfig))
+		httpOpts := []otlpmetrichttp.Option{}
+		if !common.IsInsecureHTTPEndpoint("METRICS") {
+			httpOpts = append(httpOpts, otlpmetrichttp.WithTLSClientConfig(tlsConfig))
+		}
+
+		exporter, err = otlpmetrichttp.New(ctx, httpOpts...)
 		if err != nil {
 			return ctx, nil, fmt.Errorf("failed to create HTTP metrics exporter: %w", err)
 		}
