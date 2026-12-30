@@ -2,6 +2,7 @@
 package testcollector
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -52,6 +53,9 @@ type HTTP struct {
 	*httptest.Server
 
 	paths seenSet
+
+	mu     sync.Mutex
+	bodies map[string][]byte
 }
 
 // NewHTTP starts an HTTP (or HTTPS when tls is true) collector that is closed by t.Cleanup.
@@ -61,6 +65,14 @@ func NewHTTP(t TB, tls bool) *HTTP {
 	c := &HTTP{}
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c.paths.add(r.URL.Path)
+		if body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20)); err == nil {
+			c.mu.Lock()
+			if c.bodies == nil {
+				c.bodies = map[string][]byte{}
+			}
+			c.bodies[r.URL.Path] = append(c.bodies[r.URL.Path], body...)
+			c.mu.Unlock()
+		}
 		w.WriteHeader(http.StatusOK)
 	})
 
@@ -76,6 +88,15 @@ func NewHTTP(t TB, tls bool) *HTTP {
 
 // Seen reports whether a request for the given path reached the collector.
 func (c *HTTP) Seen(path string) bool { return c.paths.has(path) }
+
+// Body returns all request bodies received for the given path, concatenated. OTLP/HTTP protobuf keeps
+// string attribute values as plain bytes, so tests can search it for a resource attribute value.
+func (c *HTTP) Body(path string) []byte {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return append([]byte(nil), c.bodies[path]...)
+}
 
 // rawCodec lets the fake collector accept OTLP protobuf payloads without decoding them.
 type rawCodec struct{}

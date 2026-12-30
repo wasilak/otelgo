@@ -23,7 +23,6 @@ package logs
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/wasilak/otelgo/common"
 	"github.com/wasilak/otelgo/internal"
@@ -40,13 +39,14 @@ import (
 // OtelGoLogsConfig specifies the configuration for the OpenTelemetry logs.
 type OtelGoLogsConfig struct {
 	Attributes []attribute.KeyValue `json:"attributes"` // Attributes specifies the attributes to be added to the logger resource. Default is an empty slice.
-	TLS        *internal.TLSConfig
+	TLS        *common.TLSConfig
 }
 
-// defaultConfig specifies the default configuration for the OpenTelemetry logs.
+// defaultConfig specifies the default configuration. service.name is not listed: the resource reads it
+// from OTEL_SERVICE_NAME at Init. The defaults apply only when the config has no attributes, and the
+// environment (OTEL_RESOURCE_ATTRIBUTES) overrides them; attributes set in the config override the environment. for the OpenTelemetry logs.
 var defaultConfig = OtelGoLogsConfig{
 	Attributes: []attribute.KeyValue{
-		attribute.String("service.name", os.Getenv("OTEL_SERVICE_NAME")),
 		attribute.String("service.version", "v1.0.0"),
 	},
 }
@@ -83,15 +83,7 @@ var defaultConfig = OtelGoLogsConfig{
 //	    }
 //	}()
 func Init(ctx context.Context, config OtelGoLogsConfig) (context.Context, *sdk.LoggerProvider, error) {
-	localConfig := OtelGoLogsConfig{
-		Attributes: make([]attribute.KeyValue, len(defaultConfig.Attributes)),
-		TLS:        config.TLS,
-	}
-	copy(localConfig.Attributes, defaultConfig.Attributes)
-
-	if len(config.Attributes) > 0 {
-		localConfig.Attributes = config.Attributes
-	}
+	localConfig := OtelGoLogsConfig{TLS: config.TLS}
 
 	if localConfig.TLS == nil {
 		localConfig.TLS = internal.NewTLSConfig()
@@ -106,15 +98,20 @@ func Init(ctx context.Context, config OtelGoLogsConfig) (context.Context, *sdk.L
 		return ctx, nil, fmt.Errorf("failed to build TLS config: %w", err)
 	}
 
-	res, err := resource.New(ctx,
+	resOpts := []resource.Option{
 		resource.WithHost(),
 		resource.WithContainer(),
 		resource.WithProcess(),
 		resource.WithTelemetrySDK(),
 		resource.WithOS(),
-		resource.WithFromEnv(),
-		resource.WithAttributes(localConfig.Attributes...),
-	)
+	}
+	if len(config.Attributes) == 0 {
+		// Before WithFromEnv, so OTEL_RESOURCE_ATTRIBUTES wins over the defaults.
+		resOpts = append(resOpts, resource.WithAttributes(defaultConfig.Attributes...))
+	}
+	resOpts = append(resOpts, resource.WithFromEnv(), resource.WithAttributes(config.Attributes...))
+
+	res, err := resource.New(ctx, resOpts...)
 	if err != nil {
 		return ctx, nil, fmt.Errorf("failed to create resource: %w", err)
 	}
