@@ -1,11 +1,14 @@
 package internal
 
 import (
+	"errors"
+	"strings"
 	"testing"
 	"time"
 )
 
 func TestConfigValidator_ValidateEndpoint(t *testing.T) {
+	t.Parallel()
 	cv := NewConfigValidator()
 
 	tests := []struct {
@@ -52,6 +55,7 @@ func TestConfigValidator_ValidateEndpoint(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			err := cv.ValidateEndpoint(tt.endpoint)
 
 			if (err != nil) != tt.expectErr {
@@ -62,6 +66,7 @@ func TestConfigValidator_ValidateEndpoint(t *testing.T) {
 }
 
 func TestConfigValidator_ValidateInterval(t *testing.T) {
+	t.Parallel()
 	cv := NewConfigValidator()
 
 	tests := []struct {
@@ -93,6 +98,7 @@ func TestConfigValidator_ValidateInterval(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			err := cv.ValidateInterval(tt.interval)
 
 			if (err != nil) != tt.expectErr {
@@ -103,6 +109,7 @@ func TestConfigValidator_ValidateInterval(t *testing.T) {
 }
 
 func TestConfigValidator_ValidateTLSConfig(t *testing.T) {
+	t.Parallel()
 	cv := NewConfigValidator()
 
 	tests := []struct {
@@ -134,6 +141,7 @@ func TestConfigValidator_ValidateTLSConfig(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			err := cv.ValidateTLSConfig(tt.tlsConfig)
 
 			if (err != nil) != tt.expectErr {
@@ -144,12 +152,10 @@ func TestConfigValidator_ValidateTLSConfig(t *testing.T) {
 }
 
 func TestConfigValidator_ValidateServiceName(t *testing.T) {
+	t.Parallel()
 	cv := NewConfigValidator()
 
-	longName := ""
-	for i := 0; i < 101; i++ {
-		longName += "a"
-	}
+	longName := strings.Repeat("a", 101)
 
 	tests := []struct {
 		name        string
@@ -175,6 +181,7 @@ func TestConfigValidator_ValidateServiceName(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			err := cv.ValidateServiceName(tt.serviceName)
 
 			if (err != nil) != tt.expectErr {
@@ -185,6 +192,7 @@ func TestConfigValidator_ValidateServiceName(t *testing.T) {
 }
 
 func TestConfigValidator_ValidateAttributes(t *testing.T) {
+	t.Parallel()
 	cv := NewConfigValidator()
 
 	// ValidateAttributes currently just returns nil, so it should never error
@@ -196,5 +204,32 @@ func TestConfigValidator_ValidateAttributes(t *testing.T) {
 	err = cv.ValidateAttributes([]interface{}{"key", "value"})
 	if err != nil {
 		t.Errorf("ValidateAttributes() should not return error for valid attributes, got %v", err)
+	}
+}
+
+func TestValidationError(t *testing.T) {
+	t.Parallel()
+	inner := errors.New("boom")
+	err := error(&ValidationError{Field: "f", Value: 42, Err: inner})
+
+	if got, want := err.Error(), "validation error for field 'f' with value '42': boom"; got != want {
+		t.Errorf("Error() = %q, want %q", got, want)
+	}
+	if !errors.Is(err, inner) {
+		t.Error("errors.Is should see the wrapped error through Unwrap")
+	}
+
+	var ve *ValidationError
+	if !errors.As(err, &ve) || ve.Field != "f" {
+		t.Errorf("errors.As failed: %v", ve)
+	}
+}
+
+func TestConfigValidator_ValidateEndpointInvalidURL(t *testing.T) {
+	t.Parallel()
+	err := NewConfigValidator().ValidateEndpoint("http://[::1")
+	var ve *ValidationError
+	if !errors.As(err, &ve) || ve.Field != "endpoint" {
+		t.Fatalf("ValidateEndpoint() = %v, want a *ValidationError for endpoint", err)
 	}
 }

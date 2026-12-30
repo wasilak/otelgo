@@ -30,21 +30,29 @@ func IsOtlpProtocolGrpc(dataType string) bool {
 // Since OpenTelemetry Go v1.47 / log v0.22 an insecure endpoint cannot be combined with
 // a TLS client configuration, so callers must skip the TLS option in that case.
 //
-// The result follows the exporter's own rules: the signal specific *_INSECURE variable wins
-// over OTEL_EXPORTER_OTLP_INSECURE; otherwise the scheme of the signal specific endpoint wins
-// over the scheme of OTEL_EXPORTER_OTLP_ENDPOINT.
+// It follows the exporters' own rules: the scheme of the first non-empty endpoint variable
+// (signal specific, then general) decides: "https" is secure, any other scheme is insecure.
+// Only when the endpoint has no scheme, the *_INSECURE variables (signal specific, then general)
+// are used. They accept only "true" and "false".
 func IsInsecureHTTPEndpoint(signal string) bool {
 	signal = strings.ToUpper(signal)
 
-	for _, name := range []string{"OTEL_EXPORTER_OTLP_" + signal + "_INSECURE", "OTEL_EXPORTER_OTLP_INSECURE"} {
+	for _, name := range []string{"OTEL_EXPORTER_OTLP_" + signal + "_ENDPOINT", "OTEL_EXPORTER_OTLP_ENDPOINT"} {
 		if v := os.Getenv(name); v != "" {
-			return strings.EqualFold(v, "true")
+			if scheme, _, ok := strings.Cut(v, "://"); ok {
+				return !strings.EqualFold(scheme, "https")
+			}
+
+			break
 		}
 	}
 
-	for _, name := range []string{"OTEL_EXPORTER_OTLP_" + signal + "_ENDPOINT", "OTEL_EXPORTER_OTLP_ENDPOINT"} {
-		if v := os.Getenv(name); v != "" {
-			return strings.HasPrefix(strings.ToLower(v), "http://")
+	for _, name := range []string{"OTEL_EXPORTER_OTLP_" + signal + "_INSECURE", "OTEL_EXPORTER_OTLP_INSECURE"} {
+		switch strings.ToLower(os.Getenv(name)) {
+		case "true":
+			return true
+		case "false":
+			return false
 		}
 	}
 

@@ -101,7 +101,7 @@ func TestTracingHandler_Enabled(t *testing.T) {
 			baseHandler := &mockHandler{enabled: tt.enabled}
 			th := NewTracingHandler(baseHandler)
 
-			if got := th.Enabled(context.Background(), tt.level); got != tt.expected {
+			if got := th.Enabled(t.Context(), tt.level); got != tt.expected {
 				t.Errorf("Enabled() = %v, want %v", got, tt.expected)
 			}
 		})
@@ -142,7 +142,7 @@ func TestTracingHandler_Handle(t *testing.T) {
 			baseHandler := &mockHandler{enabled: true}
 			th := NewTracingHandler(baseHandler)
 
-			ctx := trace.ContextWithSpan(context.Background(), tt.span)
+			ctx := trace.ContextWithSpan(t.Context(), tt.span)
 			record := slog.NewRecord(time.Now(), tt.level, tt.message, 0)
 
 			err := th.Handle(ctx, record)
@@ -306,7 +306,7 @@ func TestTracingHandler_HandleWithReadOnlySpan(t *testing.T) {
 		startTime: time.Now(),
 	}
 
-	ctx := trace.ContextWithSpan(context.Background(), roSpan)
+	ctx := trace.ContextWithSpan(t.Context(), roSpan)
 	record := slog.NewRecord(time.Now(), slog.LevelInfo, "test message", 0)
 
 	err := th.Handle(ctx, record)

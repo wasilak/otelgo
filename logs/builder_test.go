@@ -1,8 +1,6 @@
 package logs
 
 import (
-	"context"
-	"os"
 	"testing"
 
 	"github.com/wasilak/otelgo/internal"
@@ -10,22 +8,10 @@ import (
 )
 
 func TestLogsBuilder(t *testing.T) {
-	// Save original env vars and restore them after test
-	originalVars := map[string]string{
-		"OTEL_SERVICE_NAME":                os.Getenv("OTEL_SERVICE_NAME"),
-		"OTEL_EXPORTER_OTLP_LOGS_PROTOCOL": os.Getenv("OTEL_EXPORTER_OTLP_LOGS_PROTOCOL"),
-		"OTEL_EXPORTER_OTLP_LOGS_ENDPOINT": os.Getenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"),
-	}
-	defer func() {
-		for k, v := range originalVars {
-			os.Setenv(k, v)
-		}
-	}()
-
 	// Set test environment
-	os.Setenv("OTEL_SERVICE_NAME", "test-service")
-	os.Setenv("OTEL_EXPORTER_OTLP_LOGS_PROTOCOL", "http")
-	os.Setenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "http://localhost:4318")
+	t.Setenv("OTEL_SERVICE_NAME", "test-service")
+	t.Setenv("OTEL_EXPORTER_OTLP_LOGS_PROTOCOL", "http")
+	t.Setenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "http://localhost:4318")
 
 	tests := []struct {
 		name        string
@@ -71,7 +57,7 @@ func TestLogsBuilder(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx := context.Background()
+			ctx := t.Context()
 			builder := tt.builderFunc()
 
 			newCtx, provider, err := builder.Build(ctx)
@@ -94,6 +80,7 @@ func TestLogsBuilder(t *testing.T) {
 }
 
 func TestLogsBuilderFluentAPI(t *testing.T) {
+	t.Parallel()
 	// Test that the fluent API works as expected
 	builder := NewBuilder()
 
@@ -114,21 +101,20 @@ func TestLogsBuilderFluentAPI(t *testing.T) {
 }
 
 func TestLogsBuilderWithServiceName(t *testing.T) {
-	// Save original env vars and restore them after test
-	originalServiceName := os.Getenv("OTEL_SERVICE_NAME")
-	defer os.Setenv("OTEL_SERVICE_NAME", originalServiceName)
+	t.Setenv("OTEL_SERVICE_NAME", "test-builder-service")
+	t.Setenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", newFakeCollector(t, false).URL)
 
-	os.Setenv("OTEL_SERVICE_NAME", "test-builder-service")
+	ctx := t.Context()
 
-	ctx := context.Background()
-
-	// Test with basic config
 	_, provider, err := NewBuilder().Build(ctx)
 	if err != nil {
-		t.Logf("Build returned error (expected): %v", err)
+		t.Fatalf("Build() error = %v", err)
+	}
+	if provider == nil {
+		t.Fatal("Build() returned nil provider")
 	}
 
-	if provider != nil {
-		_ = Shutdown(ctx, provider)
+	if err := Shutdown(ctx, provider); err != nil {
+		t.Errorf("Shutdown() error = %v", err)
 	}
 }

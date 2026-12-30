@@ -2,7 +2,6 @@ package tracing
 
 import (
 	"context"
-	"os"
 	"runtime"
 	"strings"
 	"sync"
@@ -13,17 +12,9 @@ import (
 )
 
 func TestInit(t *testing.T) {
-	// Save original env vars and restore them after test
-	originalServiceName := os.Getenv("OTEL_SERVICE_NAME")
-	originalProtocol := os.Getenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL")
-	defer func() {
-		os.Setenv("OTEL_SERVICE_NAME", originalServiceName)
-		os.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", originalProtocol)
-	}()
-
 	// Set test environment
-	os.Setenv("OTEL_SERVICE_NAME", "test-service")
-	os.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
+	t.Setenv("OTEL_SERVICE_NAME", "test-service")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
 
 	tests := []struct {
 		name    string
@@ -84,7 +75,7 @@ func TestInit(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx := context.Background()
+			ctx := t.Context()
 			ctx, provider, err := Init(ctx, tt.config)
 
 			if (err != nil) != tt.wantErr {
@@ -107,7 +98,7 @@ func TestInit(t *testing.T) {
 }
 
 func TestShutdown(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	config := Config{
 		HostMetricsEnabled:     false,
 		RuntimeMetricsEnabled:  false,
@@ -129,24 +120,9 @@ func TestShutdown(t *testing.T) {
 }
 
 func TestInitWithTLSValidation(t *testing.T) {
-	// Save original env vars and restore them after test
-	originalVars := map[string]string{
-		"OTEL_SERVICE_NAME":                     os.Getenv("OTEL_SERVICE_NAME"),
-		"OTEL_EXPORTER_OTLP_TRACES_PROTOCOL":    os.Getenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL"),
-		"OTEL_EXPORTER_OTLP_INSECURE":           os.Getenv("OTEL_EXPORTER_OTLP_INSECURE"),
-		"OTEL_EXPORTER_OTLP_CERTIFICATE":        os.Getenv("OTEL_EXPORTER_OTLP_CERTIFICATE"),
-		"OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE": os.Getenv("OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE"),
-		"OTEL_EXPORTER_OTLP_CLIENT_KEY":         os.Getenv("OTEL_EXPORTER_OTLP_CLIENT_KEY"),
-	}
-	defer func() {
-		for k, v := range originalVars {
-			os.Setenv(k, v)
-		}
-	}()
-
 	// Set test environment
-	os.Setenv("OTEL_SERVICE_NAME", "test-service")
-	os.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
+	t.Setenv("OTEL_SERVICE_NAME", "test-service")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
 
 	tests := []struct {
 		name    string
@@ -211,7 +187,7 @@ func TestInitWithTLSValidation(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx := context.Background()
+			ctx := t.Context()
 			_, provider, err := Init(ctx, tt.config)
 
 			if (err != nil) != tt.wantErr {
@@ -220,7 +196,7 @@ func TestInitWithTLSValidation(t *testing.T) {
 			}
 
 			if tt.wantErr && err != nil {
-				if tt.errMsg != "" && !contains(err.Error(), tt.errMsg) {
+				if tt.errMsg != "" && !strings.Contains(err.Error(), tt.errMsg) {
 					t.Errorf("Init() error message should contain '%s', got '%v'", tt.errMsg, err)
 				}
 			}
@@ -236,19 +212,11 @@ func TestInitWithTLSValidation(t *testing.T) {
 }
 
 func TestInitBackwardCompatibility(t *testing.T) {
-	// Save original env vars and restore them after test
-	originalServiceName := os.Getenv("OTEL_SERVICE_NAME")
-	originalProtocol := os.Getenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL")
-	defer func() {
-		os.Setenv("OTEL_SERVICE_NAME", originalServiceName)
-		os.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", originalProtocol)
-	}()
-
 	// Set test environment
-	os.Setenv("OTEL_SERVICE_NAME", "test-service")
-	os.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
+	t.Setenv("OTEL_SERVICE_NAME", "test-service")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
 
-	ctx := context.Background()
+	ctx := t.Context()
 	config := Config{
 		HostMetricsEnabled:     true,
 		RuntimeMetricsEnabled:  false,
@@ -275,24 +243,12 @@ func TestInitBackwardCompatibility(t *testing.T) {
 }
 
 func TestInitWithErrorScenarios(t *testing.T) {
-	// Save original env vars and restore them after test
-	originalVars := map[string]string{
-		"OTEL_SERVICE_NAME":                  os.Getenv("OTEL_SERVICE_NAME"),
-		"OTEL_EXPORTER_OTLP_TRACES_PROTOCOL": os.Getenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL"),
-		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": os.Getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"),
-	}
-	defer func() {
-		for k, v := range originalVars {
-			os.Setenv(k, v)
-		}
-	}()
-
 	// Set test environment
-	os.Setenv("OTEL_SERVICE_NAME", "error-test-service")
-	os.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
-	os.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "http://localhost:4318")
+	t.Setenv("OTEL_SERVICE_NAME", "error-test-service")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", newFakeCollector(t, false).URL)
 
-	ctx := context.Background()
+	ctx := t.Context()
 
 	scenarios := []struct {
 		name          string
@@ -366,17 +322,10 @@ func TestInitWithErrorScenarios(t *testing.T) {
 }
 
 func TestInitWithInvalidEndpoint(t *testing.T) {
-	originalServiceName := os.Getenv("OTEL_SERVICE_NAME")
-	originalProtocol := os.Getenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL")
-	defer func() {
-		os.Setenv("OTEL_SERVICE_NAME", originalServiceName)
-		os.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", originalProtocol)
-	}()
+	t.Setenv("OTEL_SERVICE_NAME", "invalid-endpoint-test")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
 
-	os.Setenv("OTEL_SERVICE_NAME", "invalid-endpoint-test")
-	os.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
-
-	ctx := context.Background()
+	ctx := t.Context()
 
 	// Test with an invalid endpoint - this will cause errors during actual export attempts
 	// but Init should still succeed if the configuration is valid
@@ -398,42 +347,19 @@ func TestInitWithInvalidEndpoint(t *testing.T) {
 	}
 }
 
-func contains(s, substr string) bool {
-	for i := 0; i < len(s)-len(substr)+1; i++ {
-		if s[i:i+len(substr)] == substr {
-			return true
-		}
-	}
-	return false
-}
-
 func TestInitConcurrency(t *testing.T) {
-	// Save original env vars and restore them after test
-	originalVars := map[string]string{
-		"OTEL_SERVICE_NAME":                  os.Getenv("OTEL_SERVICE_NAME"),
-		"OTEL_EXPORTER_OTLP_TRACES_PROTOCOL": os.Getenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL"),
-		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": os.Getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"),
-	}
-	defer func() {
-		for k, v := range originalVars {
-			os.Setenv(k, v)
-		}
-	}()
-
 	// Set test environment
-	os.Setenv("OTEL_SERVICE_NAME", "test-service")
-	os.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
-	os.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "http://localhost:4318")
+	t.Setenv("OTEL_SERVICE_NAME", "test-service")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", newFakeCollector(t, false).URL)
 
-	ctx := context.Background()
+	ctx := t.Context()
 	var wg sync.WaitGroup
 	const numGoroutines = 50
 
 	// Test concurrent initialization
-	for i := 0; i < numGoroutines; i++ {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
+	for i := range numGoroutines {
+		wg.Go(func() {
 			// Each goroutine gets its own config to test isolation
 			config := Config{
 				HostMetricsEnabled:     false,
@@ -449,33 +375,17 @@ func TestInitConcurrency(t *testing.T) {
 			if provider != nil {
 				_ = Shutdown(ctx, provider)
 			}
-		}(i)
+		})
 	}
 
 	wg.Wait()
 }
 
 func TestInitErrorPaths(t *testing.T) {
-	// Save original env vars and restore them after test
-	originalVars := map[string]string{
-		"OTEL_SERVICE_NAME":                     os.Getenv("OTEL_SERVICE_NAME"),
-		"OTEL_EXPORTER_OTLP_TRACES_PROTOCOL":    os.Getenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL"),
-		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT":    os.Getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"),
-		"OTEL_EXPORTER_OTLP_INSECURE":           os.Getenv("OTEL_EXPORTER_OTLP_INSECURE"),
-		"OTEL_EXPORTER_OTLP_CERTIFICATE":        os.Getenv("OTEL_EXPORTER_OTLP_CERTIFICATE"),
-		"OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE": os.Getenv("OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE"),
-		"OTEL_EXPORTER_OTLP_CLIENT_KEY":         os.Getenv("OTEL_EXPORTER_OTLP_CLIENT_KEY"),
-	}
-	defer func() {
-		for k, v := range originalVars {
-			os.Setenv(k, v)
-		}
-	}()
-
 	// Set test environment
-	os.Setenv("OTEL_SERVICE_NAME", "test-service")
-	os.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
-	os.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "http://localhost:4318")
+	t.Setenv("OTEL_SERVICE_NAME", "test-service")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", newFakeCollector(t, false).URL)
 
 	tests := []struct {
 		name    string
@@ -536,7 +446,7 @@ func TestInitErrorPaths(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx := context.Background()
+			ctx := t.Context()
 			_, provider, err := Init(ctx, tt.config)
 
 			if (err != nil) != tt.wantErr {
@@ -556,26 +466,14 @@ func countGoroutines() int {
 }
 
 func TestGoroutineLeak(t *testing.T) {
-	// Save original env vars and restore them after test
-	originalVars := map[string]string{
-		"OTEL_SERVICE_NAME":                  os.Getenv("OTEL_SERVICE_NAME"),
-		"OTEL_EXPORTER_OTLP_TRACES_PROTOCOL": os.Getenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL"),
-		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": os.Getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"),
-	}
-	defer func() {
-		for k, v := range originalVars {
-			os.Setenv(k, v)
-		}
-	}()
-
 	// Set test environment
-	os.Setenv("OTEL_SERVICE_NAME", "test-service")
-	os.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
-	os.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "http://localhost:4318")
+	t.Setenv("OTEL_SERVICE_NAME", "test-service")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", newFakeCollector(t, false).URL)
 
 	baseGoroutines := countGoroutines()
 
-	ctx := context.Background()
+	ctx := t.Context()
 
 	// Initialize tracing provider
 	_, provider, err := Init(ctx, Config{})
@@ -588,8 +486,11 @@ func TestGoroutineLeak(t *testing.T) {
 		t.Errorf("Failed to shutdown tracing provider: %v", err)
 	}
 
-	// Allow goroutines to finish
-	time.Sleep(100 * time.Millisecond)
+	// Allow background goroutines to wind down (bounded wait, no fixed sleep).
+	for deadline := time.Now().Add(2 * time.Second); countGoroutines() > baseGoroutines+5 && time.Now().Before(deadline); {
+		runtime.Gosched()
+		time.Sleep(5 * time.Millisecond)
+	}
 
 	finalGoroutines := countGoroutines()
 
@@ -601,25 +502,13 @@ func TestGoroutineLeak(t *testing.T) {
 }
 
 func TestContextCancellation(t *testing.T) {
-	// Save original env vars and restore them after test
-	originalVars := map[string]string{
-		"OTEL_SERVICE_NAME":                  os.Getenv("OTEL_SERVICE_NAME"),
-		"OTEL_EXPORTER_OTLP_TRACES_PROTOCOL": os.Getenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL"),
-		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": os.Getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"),
-	}
-	defer func() {
-		for k, v := range originalVars {
-			os.Setenv(k, v)
-		}
-	}()
-
 	// Set test environment
-	os.Setenv("OTEL_SERVICE_NAME", "test-service")
-	os.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
-	os.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "http://localhost:4318")
+	t.Setenv("OTEL_SERVICE_NAME", "test-service")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", newFakeCollector(t, false).URL)
 
 	// Create a context with timeout
-	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 1*time.Second)
 	defer cancel()
 
 	// Initialize tracing provider
@@ -642,20 +531,10 @@ func TestContextCancellation(t *testing.T) {
 }
 
 func TestConfigurationValidation(t *testing.T) {
-	// Save original env vars and restore them after test
-	originalVars := map[string]string{
-		"OTEL_SERVICE_NAME": os.Getenv("OTEL_SERVICE_NAME"),
-	}
-	defer func() {
-		for k, v := range originalVars {
-			os.Setenv(k, v)
-		}
-	}()
-
 	// Test default configuration values
-	os.Setenv("OTEL_SERVICE_NAME", "test-default-service")
+	t.Setenv("OTEL_SERVICE_NAME", "test-default-service")
 
-	ctx := context.Background()
+	ctx := t.Context()
 
 	// Test with empty config to ensure defaults work
 	config := Config{}

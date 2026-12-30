@@ -147,14 +147,13 @@ func Init(ctx context.Context, config Config) (context.Context, *trace.TracerPro
 		return ctx, nil, err
 	}
 
-	// The `if defaultConfig.HostMetricsEnabled` condition checks if the `HostMetricsEnabled` field in the
-	// `defaultConfig` variable is set to `true`. If it is `true`, it means that host metrics are enabled.
-	if defaultConfig.HostMetricsEnabled {
-		setupHostMetrics(ctx, res, defaultConfig.HostMetricsInterval)
+	// Host and runtime metrics follow the merged config, not the package defaults.
+	if localConfig.HostMetricsEnabled {
+		setupHostMetrics(ctx, res, localConfig.HostMetricsInterval)
 	}
 
-	if defaultConfig.RuntimeMetricsEnabled {
-		setupRuntimeMetrics(ctx, res, defaultConfig.RuntimeMetricsInterval)
+	if localConfig.RuntimeMetricsEnabled {
+		setupRuntimeMetrics(ctx, res, localConfig.RuntimeMetricsInterval)
 	}
 
 	// Create the trace provider

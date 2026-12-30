@@ -1,8 +1,6 @@
 package metrics
 
 import (
-	"context"
-	"os"
 	"testing"
 
 	"github.com/wasilak/otelgo/internal"
@@ -12,23 +10,16 @@ import (
 // BenchmarkInitBasic benchmarks the basic initialization of the metrics provider with minimal configuration.
 func BenchmarkInitBasic(b *testing.B) {
 	// Set required environment variables for the benchmark
-	originalServiceName := os.Getenv("OTEL_SERVICE_NAME")
-	originalProtocol := os.Getenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL")
-	defer func() {
-		os.Setenv("OTEL_SERVICE_NAME", originalServiceName)
-		os.Setenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", originalProtocol)
-	}()
-
-	os.Setenv("OTEL_SERVICE_NAME", "benchmark-service")
-	os.Setenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", "http") // Use HTTP to avoid gRPC overhead in benchmark
+	b.Setenv("OTEL_SERVICE_NAME", "benchmark-service")
+	b.Setenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", "http") // Use HTTP to avoid gRPC overhead in benchmark
 
 	config := OtelGoMetricsConfig{}
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		b.StopTimer()
 		// Clear context between iterations if needed
-		testCtx := context.Background()
+		testCtx := b.Context()
 		b.StartTimer()
 
 		_, provider, err := Init(testCtx, config)
@@ -46,15 +37,8 @@ func BenchmarkInitBasic(b *testing.B) {
 
 // BenchmarkInitWithAttributes benchmarks initialization with multiple attributes.
 func BenchmarkInitWithAttributes(b *testing.B) {
-	originalServiceName := os.Getenv("OTEL_SERVICE_NAME")
-	originalProtocol := os.Getenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL")
-	defer func() {
-		os.Setenv("OTEL_SERVICE_NAME", originalServiceName)
-		os.Setenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", originalProtocol)
-	}()
-
-	os.Setenv("OTEL_SERVICE_NAME", "benchmark-service")
-	os.Setenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", "http")
+	b.Setenv("OTEL_SERVICE_NAME", "benchmark-service")
+	b.Setenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", "http")
 
 	attrs := []attribute.KeyValue{
 		attribute.String("service.name", "test-service"),
@@ -68,9 +52,9 @@ func BenchmarkInitWithAttributes(b *testing.B) {
 	}
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		b.StopTimer()
-		testCtx := context.Background()
+		testCtx := b.Context()
 		b.StartTimer()
 
 		_, provider, err := Init(testCtx, config)
@@ -88,15 +72,8 @@ func BenchmarkInitWithAttributes(b *testing.B) {
 
 // BenchmarkInitWithTLS benchmarks initialization with TLS configuration.
 func BenchmarkInitWithTLS(b *testing.B) {
-	originalServiceName := os.Getenv("OTEL_SERVICE_NAME")
-	originalProtocol := os.Getenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL")
-	defer func() {
-		os.Setenv("OTEL_SERVICE_NAME", originalServiceName)
-		os.Setenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", originalProtocol)
-	}()
-
-	os.Setenv("OTEL_SERVICE_NAME", "benchmark-service")
-	os.Setenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", "http")
+	b.Setenv("OTEL_SERVICE_NAME", "benchmark-service")
+	b.Setenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", "http")
 
 	config := OtelGoMetricsConfig{
 		TLS: &internal.TLSConfig{
@@ -105,9 +82,9 @@ func BenchmarkInitWithTLS(b *testing.B) {
 	}
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		b.StopTimer()
-		testCtx := context.Background()
+		testCtx := b.Context()
 		b.StartTimer()
 
 		_, provider, err := Init(testCtx, config)
@@ -125,22 +102,15 @@ func BenchmarkInitWithTLS(b *testing.B) {
 
 // BenchmarkInitMemory benchmarks the memory allocation during initialization.
 func BenchmarkInitMemory(b *testing.B) {
-	originalServiceName := os.Getenv("OTEL_SERVICE_NAME")
-	originalProtocol := os.Getenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL")
-	defer func() {
-		os.Setenv("OTEL_SERVICE_NAME", originalServiceName)
-		os.Setenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", originalProtocol)
-	}()
-
-	os.Setenv("OTEL_SERVICE_NAME", "benchmark-service")
-	os.Setenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", "http")
+	b.Setenv("OTEL_SERVICE_NAME", "benchmark-service")
+	b.Setenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", "http")
 
 	config := OtelGoMetricsConfig{}
 
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		b.StopTimer()
-		testCtx := context.Background()
+		testCtx := b.Context()
 		b.StartTimer()
 
 		_, provider, err := Init(testCtx, config)
@@ -158,20 +128,13 @@ func BenchmarkInitMemory(b *testing.B) {
 
 // BenchmarkBuilderPattern benchmarks the builder pattern initialization.
 func BenchmarkBuilderPattern(b *testing.B) {
-	originalServiceName := os.Getenv("OTEL_SERVICE_NAME")
-	originalProtocol := os.Getenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL")
-	defer func() {
-		os.Setenv("OTEL_SERVICE_NAME", originalServiceName)
-		os.Setenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", originalProtocol)
-	}()
-
-	os.Setenv("OTEL_SERVICE_NAME", "benchmark-service")
-	os.Setenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", "http")
+	b.Setenv("OTEL_SERVICE_NAME", "benchmark-service")
+	b.Setenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", "http")
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		b.StopTimer()
-		testCtx := context.Background()
+		testCtx := b.Context()
 		b.StartTimer()
 
 		_, provider, err := NewBuilder().
