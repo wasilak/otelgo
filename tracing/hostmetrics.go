@@ -3,7 +3,6 @@ package tracing
 import (
 	"context"
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/wasilak/otelgo/common"
@@ -26,22 +25,20 @@ import (
 //   - res: The resource to associate with the metrics
 //   - interval: The duration between metric collections
 //
-// The function will panic if it fails to create the exporter or start the host metrics collection.
-// This is intentional as host metrics are critical for monitoring and the application should not
-// continue without them if they were explicitly enabled.
-func setupHostMetrics(ctx context.Context, res *resource.Resource, interval time.Duration) {
-	var err error
+// It returns the meter provider that owns the periodic reader, so the caller can shut it down.
+// On error nothing is left running and the returned provider is nil.
+func setupHostMetrics(ctx context.Context, res *resource.Resource, interval time.Duration) (*metric.MeterProvider, error) {
 	var exp metric.Exporter
 
 	// Use the same TLS configuration as other components
 	tlsConfigInternal := internal.NewTLSConfig()
 	if err := tlsConfigInternal.Validate(); err != nil {
-		panic(fmt.Errorf("invalid TLS configuration for host metrics: %w", err))
+		return nil, fmt.Errorf("invalid TLS configuration for host metrics: %w", err)
 	}
 
 	tlsConfig, err := tlsConfigInternal.BuildTLSConfig()
 	if err != nil {
-		panic(fmt.Errorf("failed to build TLS config for host metrics: %w", err))
+		return nil, fmt.Errorf("failed to build TLS config for host metrics: %w", err)
 	}
 
 	if common.IsOtlpProtocolGrpc("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL") {
@@ -60,14 +57,17 @@ func setupHostMetrics(ctx context.Context, res *resource.Resource, interval time
 		exp, err = otlpmetrichttp.New(ctx, httpOpts...)
 	}
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("failed to create host metrics exporter: %w", err)
 	}
 
 	read := metric.NewPeriodicReader(exp, metric.WithInterval(interval))
 	provider := metric.NewMeterProvider(metric.WithResource(res), metric.WithReader(read))
 
-	err = host.Start(host.WithMeterProvider(provider))
-	if err != nil {
-		log.Fatal(err)
+	if err := host.Start(host.WithMeterProvider(provider)); err != nil {
+		// Stop the reader that was just started, nothing else can reach it.
+		_ = provider.Shutdown(ctx)
+		return nil, fmt.Errorf("failed to start host metrics: %w", err)
 	}
+
+	return provider, nil
 }

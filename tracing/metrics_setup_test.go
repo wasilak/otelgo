@@ -10,10 +10,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wasilak/otelgo/internal/testcollector"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 )
 
-type setupFunc func(ctx context.Context, res *resource.Resource, interval time.Duration)
+type setupFunc func(ctx context.Context, res *resource.Resource, interval time.Duration) (*sdkmetric.MeterProvider, error)
 
 var setups = []struct {
 	name  string
@@ -24,19 +26,22 @@ var setups = []struct {
 	{"runtime", setupRuntimeMetrics, "runtime"},
 }
 
-// The setup functions start periodic readers that cannot be shut down (the providers are not returned),
-// so the collectors they talk to must outlive the individual tests, otherwise the readers would log
-// connection errors for the rest of the run. They are closed when the test binary exits.
+// Init starts metric readers it cannot return, so the collectors used by the Init tests live until the end of the run.
 var (
-	sharedHTTP = sync.OnceValue(func() *fakeCollector { return newFakeCollector(nopTB{}, false) })
-	sharedTLS  = sync.OnceValue(func() *fakeCollector { return newFakeCollector(nopTB{}, true) })
+	sharedHTTP = sync.OnceValue(func() *testcollector.HTTP { return testcollector.NewHTTP(&runCleanup, false) })
+	sharedTLS  = sync.OnceValue(func() *testcollector.HTTP { return testcollector.NewHTTP(&runCleanup, true) })
 )
 
-// nopTB lets the fake collectors be created outside a test and never be cleaned up.
-type nopTB struct{ testing.TB }
+// startSetup runs a setup function and shuts the returned provider down when the test ends.
+func startSetup(t *testing.T, s setupFunc, interval time.Duration) {
+	t.Helper()
 
-func (nopTB) Helper()        {}
-func (nopTB) Cleanup(func()) {}
+	provider, err := s(t.Context(), resource.Empty(), interval)
+	if err != nil {
+		t.Fatalf("setup error = %v", err)
+	}
+	t.Cleanup(func() { _ = provider.Shutdown(context.WithoutCancel(t.Context())) })
+}
 
 // eventually polls cond until it holds or the deadline passes.
 func eventually(t *testing.T, cond func() bool, msg string) {
@@ -54,16 +59,16 @@ func eventually(t *testing.T, cond func() bool, msg string) {
 func TestSetupMetricsExports(t *testing.T) {
 	for _, s := range setups {
 		t.Run(s.name+"/http", func(t *testing.T) {
-			collector, path := sharedHTTP(), "/v1/metrics/"+s.name+"-http"
+			collector, path := testcollector.NewHTTP(t, false), "/v1/metrics/"+s.name+"-http"
 			t.Setenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", collector.URL+path)
 
-			s.setup(t.Context(), resource.Empty(), 20*time.Millisecond)
+			startSetup(t, s.setup, 20*time.Millisecond)
 
-			eventually(t, func() bool { return collector.seen(path) }, "no metrics export over HTTP")
+			eventually(t, func() bool { return collector.Seen(path) }, "no metrics export over HTTP")
 		})
 
 		t.Run(s.name+"/https custom CA", func(t *testing.T) {
-			collector, path := sharedTLS(), "/v1/metrics/"+s.name+"-https"
+			collector, path := testcollector.NewHTTP(t, true), "/v1/metrics/"+s.name+"-https"
 			caPath := filepath.Join(t.TempDir(), "ca.pem")
 			pemBytes := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: collector.Certificate().Raw})
 			if err := os.WriteFile(caPath, pemBytes, 0o600); err != nil {
@@ -73,27 +78,27 @@ func TestSetupMetricsExports(t *testing.T) {
 			t.Setenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", collector.URL+path)
 			t.Setenv("OTEL_EXPORTER_OTLP_CERTIFICATE", caPath)
 
-			s.setup(t.Context(), resource.Empty(), 20*time.Millisecond)
+			startSetup(t, s.setup, 20*time.Millisecond)
 
-			eventually(t, func() bool { return collector.seen(path) }, "no metrics export over HTTPS")
+			eventually(t, func() bool { return collector.Seen(path) }, "no metrics export over HTTPS")
 		})
 
 		t.Run(s.name+"/grpc", func(t *testing.T) {
-			collector := newFakeGRPCCollector(nopTB{})
+			collector := testcollector.NewGRPC(t)
 			t.Setenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", "grpc")
 			t.Setenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", collector.URL)
 			t.Setenv("OTEL_EXPORTER_OTLP_INSECURE", "true")
 
-			s.setup(t.Context(), resource.Empty(), 20*time.Millisecond)
+			startSetup(t, s.setup, 20*time.Millisecond)
 
 			eventually(t, func() bool {
-				return collector.seen("/opentelemetry.proto.collector.metrics.v1.MetricsService/Export")
+				return collector.Seen("/opentelemetry.proto.collector.metrics.v1.MetricsService/Export")
 			}, "no metrics export over gRPC")
 		})
 	}
 }
 
-func TestSetupMetricsPanicsOnBadTLS(t *testing.T) {
+func TestSetupMetricsReturnsErrorOnBadTLS(t *testing.T) {
 	tests := []struct {
 		name string
 		env  map[string]string
@@ -118,18 +123,17 @@ func TestSetupMetricsPanicsOnBadTLS(t *testing.T) {
 					t.Setenv(k, v)
 				}
 
-				defer func() {
-					r := recover()
-					err, ok := r.(error)
-					if !ok {
-						t.Fatalf("expected panic with an error, got %v", r)
-					}
-					if !strings.Contains(err.Error(), tt.want) || !strings.Contains(err.Error(), s.label) {
-						t.Errorf("panic = %q, want it to mention %q and %q", err, tt.want, s.label)
-					}
-				}()
-
-				s.setup(t.Context(), resource.Empty(), time.Second)
+				provider, err := s.setup(t.Context(), resource.Empty(), time.Second)
+				if err == nil {
+					_ = provider.Shutdown(context.WithoutCancel(t.Context()))
+					t.Fatal("expected an error")
+				}
+				if provider != nil {
+					t.Error("provider must be nil on error")
+				}
+				if !strings.Contains(err.Error(), tt.want) || !strings.Contains(err.Error(), s.label) {
+					t.Errorf("error = %q, want it to mention %q and %q", err, tt.want, s.label)
+				}
 			})
 		}
 	}

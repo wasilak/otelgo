@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/wasilak/otelgo/internal"
+	"github.com/wasilak/otelgo/internal/testcollector"
 	"go.opentelemetry.io/otel/attribute"
 )
 
@@ -101,7 +102,7 @@ func TestMetricsBuilderFluentAPI(t *testing.T) {
 
 func TestMetricsBuilderWithServiceName(t *testing.T) {
 	t.Setenv("OTEL_SERVICE_NAME", "test-builder-service")
-	t.Setenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", newFakeCollector(t, false).URL)
+	t.Setenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", testcollector.NewHTTP(t, false).URL)
 
 	ctx := t.Context()
 

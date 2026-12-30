@@ -2,9 +2,9 @@ package slog
 
 import (
 	"context"
-	"fmt"
 
 	"log/slog"
+	"time"
 
 	"go.opentelemetry.io/otel/codes"
 	otellog "go.opentelemetry.io/otel/log"
@@ -118,23 +118,17 @@ func (h *TracingHandler) WithGroup(name string) slog.Handler {
 // InstrumentationScope	Describes the scope that emitted the log.
 // Attributes	Additional information about the event.
 func alignWithOTELSpecs(r slog.Record, span trace.Span) slog.Record {
-	traceId := ""
-	spanId := ""
-	traceFlags := ""
-	if spanCtx := span.SpanContext(); spanCtx.HasTraceID() {
-		spanId = spanCtx.SpanID().String()
-		traceId = spanCtx.TraceID().String()
-		traceFlags = spanCtx.TraceFlags().String()
+	// An invalid span context carries no trace to correlate with, so the fields are omitted.
+	if spanCtx := span.SpanContext(); spanCtx.IsValid() {
+		r.AddAttrs(slog.String("TraceId", spanCtx.TraceID().String()))
+		r.AddAttrs(slog.String("SpanId", spanCtx.SpanID().String()))
+		r.AddAttrs(slog.String("TraceFlags", spanCtx.TraceFlags().String()))
 	}
-	r.AddAttrs(slog.String("TraceId", traceId))
-	r.AddAttrs(slog.String("SpanId", spanId))
-	r.AddAttrs(slog.String("TraceFlags", traceFlags))
 
 	// Convert the span to ReadOnlySpan to access attributes
+	// Spans that are not ReadOnlySpan (for example non-SDK spans) only get the fields below.
 	roSpan, ok := span.(sdktrace.ReadOnlySpan)
-	if !ok {
-		fmt.Println("Span is not a ReadOnlySpan")
-	} else {
+	if ok {
 		// Create a group for span attributes
 		attributes := make([]any, 0) // Use []any for slog.Group compatibility
 		for _, attr := range roSpan.Attributes() {
@@ -162,7 +156,10 @@ func alignWithOTELSpecs(r slog.Record, span trace.Span) slog.Record {
 			slog.String("SpanKind", roSpan.SpanKind().String()),
 			slog.String("Resource", roSpan.Resource().String()),
 			slog.String("Timestamp", roSpan.StartTime().String()),
-			slog.String("ObservedTimestamp", roSpan.StartTime().String()),
+			// ObservedTimestamp is when the record is observed, not when the span began
+			// (https://opentelemetry.io/docs/specs/otel/logs/data-model/#field-observedtimestamp).
+			// This handler is the first observer, so that moment is now.
+			slog.String("ObservedTimestamp", time.Now().String()),
 		)
 	}
 

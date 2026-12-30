@@ -86,6 +86,8 @@ func main() {
 | **Traces** | `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` | Traces export protocol (`http` or `grpc`) | `grpc` |
 | | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | Traces export endpoint | (none) |
 
+`OTEL_EXPORTER_OTLP_INSECURE=true` does not mean the same thing for every protocol. For the HTTP exporters it means plaintext HTTP, but only when the endpoint has no scheme. For gRPC it means TLS without certificate verification. An endpoint that starts with `https://` always uses TLS, whatever this variable says.
+
 ### Builder Pattern Configuration
 
 All packages support fluent builder APIs for clean, readable configuration:

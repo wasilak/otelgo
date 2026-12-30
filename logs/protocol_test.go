@@ -12,6 +12,7 @@ import (
 	otellog "go.opentelemetry.io/otel/log"
 
 	"github.com/wasilak/otelgo/internal"
+	"github.com/wasilak/otelgo/internal/testcollector"
 )
 
 func emitAndShutdown(t *testing.T, ctx context.Context, cfg OtelGoLogsConfig) {
@@ -33,8 +34,8 @@ func emitAndShutdown(t *testing.T, ctx context.Context, cfg OtelGoLogsConfig) {
 }
 
 func TestInitHTTPExportsToCollector(t *testing.T) {
-	plain := newFakeCollector(t, false)
-	secure := newFakeCollector(t, true)
+	plain := testcollector.NewHTTP(t, false)
+	secure := testcollector.NewHTTP(t, true)
 
 	caPath := filepath.Join(t.TempDir(), "ca.pem")
 	pemBytes := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: secure.Certificate().Raw})
@@ -48,7 +49,7 @@ func TestInitHTTPExportsToCollector(t *testing.T) {
 	tests := []struct {
 		name      string
 		env       map[string]string
-		collector *fakeCollector
+		collector *testcollector.HTTP
 		tls       *internal.TLSConfig
 	}{
 		{
@@ -91,7 +92,7 @@ func TestInitHTTPExportsToCollector(t *testing.T) {
 
 			emitAndShutdown(t, t.Context(), OtelGoLogsConfig{TLS: tt.tls})
 
-			if !tt.collector.seen("/v1/logs") {
+			if !tt.collector.Seen("/v1/logs") {
 				t.Errorf("collector did not receive /v1/logs request")
 			}
 		})
@@ -109,13 +110,13 @@ func TestInitGRPC(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			collector := newFakeGRPCCollector(t)
+			collector := testcollector.NewGRPC(t)
 			t.Setenv(tt.env, "grpc")
 			t.Setenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", collector.URL)
 
 			emitAndShutdown(t, t.Context(), OtelGoLogsConfig{TLS: &internal.TLSConfig{Insecure: true}})
 
-			if !collector.seen("/opentelemetry.proto.collector.logs.v1.LogsService/Export") {
+			if !collector.Seen("/opentelemetry.proto.collector.logs.v1.LogsService/Export") {
 				t.Errorf("collector did not receive an Export call")
 			}
 		})

@@ -14,6 +14,7 @@ import (
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	"go.opentelemetry.io/otel/propagation"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 	"go.opentelemetry.io/otel/sdk/trace"
 	"google.golang.org/grpc"
@@ -148,12 +149,33 @@ func Init(ctx context.Context, config Config) (context.Context, *trace.TracerPro
 	}
 
 	// Host and runtime metrics follow the merged config, not the package defaults.
+	// shortcut: Init has no public way to hand these providers back, so their readers run until the
+	// process exits unless a later step fails (then they are shut down below). Upgrade by returning them
+	// from a new API in the next major version.
+	var metricProviders []*sdkmetric.MeterProvider
+	shutdownMetrics := func() {
+		for _, mp := range metricProviders {
+			_ = mp.Shutdown(context.WithoutCancel(ctx))
+		}
+	}
+
 	if localConfig.HostMetricsEnabled {
-		setupHostMetrics(ctx, res, localConfig.HostMetricsInterval)
+		mp, err := setupHostMetrics(ctx, res, localConfig.HostMetricsInterval)
+		if err != nil {
+			_ = exporter.Shutdown(context.WithoutCancel(ctx))
+			return ctx, nil, fmt.Errorf("failed to set up host metrics: %w", err)
+		}
+		metricProviders = append(metricProviders, mp)
 	}
 
 	if localConfig.RuntimeMetricsEnabled {
-		setupRuntimeMetrics(ctx, res, localConfig.RuntimeMetricsInterval)
+		mp, err := setupRuntimeMetrics(ctx, res, localConfig.RuntimeMetricsInterval)
+		if err != nil {
+			shutdownMetrics()
+			_ = exporter.Shutdown(context.WithoutCancel(ctx))
+			return ctx, nil, fmt.Errorf("failed to set up runtime metrics: %w", err)
+		}
+		metricProviders = append(metricProviders, mp)
 	}
 
 	// Create the trace provider

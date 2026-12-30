@@ -4,8 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
+	"os"
+	"strings"
 	"testing"
+	"time"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -238,4 +242,78 @@ func TestNewTracingHandlerDoesNotNest(t *testing.T) {
 	if twice.Handler() != slog.Handler(base) {
 		t.Errorf("Handler() = %T, want the original base handler", twice.Handler())
 	}
+}
+
+func TestAlignWithOTELSpecsWritesNothingToStdout(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	orig := os.Stdout
+	os.Stdout = w
+	t.Cleanup(func() { os.Stdout = orig })
+
+	// mockSpan is not a sdktrace.ReadOnlySpan.
+	span := &mockSpan{isRecording: true, traceID: trace.TraceID{1}, spanID: trace.SpanID{1}, traceFlags: trace.FlagsSampled}
+	out := alignWithOTELSpecs(slog.NewRecord(time.Now(), slog.LevelInfo, "m", 0), span)
+
+	os.Stdout = orig
+	_ = w.Close()
+	written, _ := io.ReadAll(r)
+	if len(written) != 0 {
+		t.Errorf("wrote to stdout: %q", written)
+	}
+
+	// The non-span fields are still added.
+	var names []string
+	out.Attrs(func(a slog.Attr) bool { names = append(names, a.Key); return true })
+	for _, want := range []string{"TraceId", "SeverityText", "Body"} {
+		if !strings.Contains(strings.Join(names, ","), want) {
+			t.Errorf("%s missing from %v", want, names)
+		}
+	}
+}
+
+// parseTimeString parses the output of time.Time.String(), ignoring the monotonic suffix.
+func parseTimeString(t *testing.T, s string) time.Time {
+	t.Helper()
+
+	s, _, _ = strings.Cut(s, " m=")
+	parsed, err := time.Parse("2006-01-02 15:04:05.999999999 -0700 MST", s)
+	if err != nil {
+		t.Fatalf("cannot parse %q: %v", s, err)
+	}
+
+	return parsed
+}
+
+func TestObservedTimestampIsNotSpanStartTime(t *testing.T) {
+	logger, buf := newRecordedLogger(t, slog.LevelInfo)
+	tracer, _ := newTestTracer(t)
+	ctx, span := tracer.Start(t.Context(), "s")
+	defer span.End()
+
+	time.Sleep(20 * time.Millisecond)
+	logger.InfoContext(ctx, "m")
+
+	got := decode(t, buf)
+	start := parseTimeString(t, got["Timestamp"].(string))
+	observed := parseTimeString(t, got["ObservedTimestamp"].(string))
+	if observed.Sub(start) < 10*time.Millisecond {
+		t.Errorf("ObservedTimestamp %v is not later than span start %v", observed, start)
+	}
+}
+
+func TestInvalidSpanContextOmitsTraceFields(t *testing.T) {
+	span := &mockSpan{isRecording: true} // zero trace and span IDs
+
+	out := alignWithOTELSpecs(slog.NewRecord(time.Now(), slog.LevelInfo, "m", 0), span)
+
+	out.Attrs(func(a slog.Attr) bool {
+		switch a.Key {
+		case "TraceId", "SpanId", "TraceFlags":
+			t.Errorf("%s added for an invalid span context: %q", a.Key, a.Value)
+		}
+		return true
+	})
 }

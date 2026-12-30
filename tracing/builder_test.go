@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/wasilak/otelgo/internal"
+	"github.com/wasilak/otelgo/internal/testcollector"
 )
 
 func TestTracingBuilder(t *testing.T) {
@@ -129,7 +130,7 @@ func TestTracingBuilderFluentAPI(t *testing.T) {
 
 func TestTracingBuilderWithServiceName(t *testing.T) {
 	t.Setenv("OTEL_SERVICE_NAME", "test-builder-service")
-	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", newFakeCollector(t, false).URL)
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", testcollector.NewHTTP(t, false).URL)
 
 	ctx := t.Context()
 

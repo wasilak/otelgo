@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/wasilak/otelgo/internal"
+	"github.com/wasilak/otelgo/internal/testcollector"
 )
 
 func TestInit(t *testing.T) {
@@ -246,7 +247,7 @@ func TestInitWithErrorScenarios(t *testing.T) {
 	// Set test environment
 	t.Setenv("OTEL_SERVICE_NAME", "error-test-service")
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
-	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", newFakeCollector(t, false).URL)
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", testcollector.NewHTTP(t, false).URL)
 
 	ctx := t.Context()
 
@@ -351,7 +352,7 @@ func TestInitConcurrency(t *testing.T) {
 	// Set test environment
 	t.Setenv("OTEL_SERVICE_NAME", "test-service")
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
-	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", newFakeCollector(t, false).URL)
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", testcollector.NewHTTP(t, false).URL)
 
 	ctx := t.Context()
 	var wg sync.WaitGroup
@@ -385,7 +386,7 @@ func TestInitErrorPaths(t *testing.T) {
 	// Set test environment
 	t.Setenv("OTEL_SERVICE_NAME", "test-service")
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
-	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", newFakeCollector(t, false).URL)
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", testcollector.NewHTTP(t, false).URL)
 
 	tests := []struct {
 		name    string
@@ -469,7 +470,8 @@ func TestGoroutineLeak(t *testing.T) {
 	// Set test environment
 	t.Setenv("OTEL_SERVICE_NAME", "test-service")
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
-	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", newFakeCollector(t, false).URL)
+	collector := testcollector.NewHTTP(t, false)
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", collector.URL)
 
 	baseGoroutines := countGoroutines()
 
@@ -486,17 +488,19 @@ func TestGoroutineLeak(t *testing.T) {
 		t.Errorf("Failed to shutdown tracing provider: %v", err)
 	}
 
+	// Drop the keep-alive connection to the collector, it is not an Init leak.
+	collector.CloseClientConnections()
+
 	// Allow background goroutines to wind down (bounded wait, no fixed sleep).
-	for deadline := time.Now().Add(2 * time.Second); countGoroutines() > baseGoroutines+5 && time.Now().Before(deadline); {
+	for deadline := time.Now().Add(2 * time.Second); countGoroutines() > baseGoroutines && time.Now().Before(deadline); {
 		runtime.Gosched()
 		time.Sleep(5 * time.Millisecond)
 	}
 
 	finalGoroutines := countGoroutines()
 
-	// Allow some variance for goroutines that may still be cleaning up
-	// The key is to make sure there isn't a significant leak
-	if finalGoroutines > baseGoroutines+5 {
+	// Everything Init started must be gone once Shutdown returned and the wait above settled.
+	if finalGoroutines > baseGoroutines {
 		t.Errorf("Potential goroutine leak detected: started with %d goroutines, ended with %d", baseGoroutines, finalGoroutines)
 	}
 }
@@ -505,7 +509,7 @@ func TestContextCancellation(t *testing.T) {
 	// Set test environment
 	t.Setenv("OTEL_SERVICE_NAME", "test-service")
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
-	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", newFakeCollector(t, false).URL)
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", testcollector.NewHTTP(t, false).URL)
 
 	// Create a context with timeout
 	ctx, cancel := context.WithTimeout(t.Context(), 1*time.Second)
