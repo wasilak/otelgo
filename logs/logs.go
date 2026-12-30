@@ -170,5 +170,9 @@ func Init(ctx context.Context, config OtelGoLogsConfig) (context.Context, *sdk.L
 //	}
 //	defer logs.Shutdown(ctx, provider)
 func Shutdown(ctx context.Context, logProvider *sdk.LoggerProvider) error {
+	if logProvider == nil {
+		return nil
+	}
+
 	return logProvider.Shutdown(ctx)
 }

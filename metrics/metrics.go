@@ -148,5 +148,9 @@ func Init(ctx context.Context, config OtelGoMetricsConfig) (context.Context, *sd
 //	}
 //	defer metrics.Shutdown(ctx, provider)
 func Shutdown(ctx context.Context, meterProvider *sdk.MeterProvider) error {
+	if meterProvider == nil {
+		return nil
+	}
+
 	return meterProvider.Shutdown(ctx)
 }
