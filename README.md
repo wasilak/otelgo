@@ -74,7 +74,7 @@ func main() {
 | Category | Variable | Description | Default |
 |----------|----------|-------------|---------|
 | **General** | `OTEL_SERVICE_NAME` | Name of the service for resource attribution | (required) |
-| | `OTEL_EXPORTER_OTLP_INSECURE` | Skip TLS verification (use only for development) | `false` |
+| | `OTEL_EXPORTER_OTLP_INSECURE` | HTTP exporters: plaintext HTTP when the endpoint has no scheme. gRPC: TLS without certificate verification. Development only, see below | `false` |
 | | `OTEL_EXPORTER_OTLP_CERTIFICATE` | Path to CA certificate for server verification | (none) |
 | | `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` | Path to client certificate for mutual TLS | (none) |
 | | `OTEL_EXPORTER_OTLP_CLIENT_KEY` | Path to client private key for mutual TLS | (none) |

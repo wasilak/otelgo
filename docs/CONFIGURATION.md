@@ -133,7 +133,7 @@ config := tracing.Config{
 
 | Variable | Description | Example | Default |
 |----------|-------------|---------|---------|
-| `OTEL_EXPORTER_OTLP_INSECURE` | Skip certificate verification (DO NOT use in production) | `true`/`false` | `false` |
+| `OTEL_EXPORTER_OTLP_INSECURE` | HTTP exporters: plaintext HTTP when the endpoint has no scheme. gRPC: TLS without certificate verification. An `https://` endpoint always uses TLS (DO NOT use in production) | `true`/`false` | `false` |
 | `OTEL_EXPORTER_OTLP_CERTIFICATE` | Path to CA certificate file | `/certs/ca.crt` | - |
 | `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` | Path to client certificate file | `/certs/client.crt` | - |
 | `OTEL_EXPORTER_OTLP_CLIENT_KEY` | Path to client key file | `/certs/client.key` | - |

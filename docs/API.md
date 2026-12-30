@@ -575,7 +575,7 @@ defer logs.Shutdown(ctx, provider)  // Properly handle shutdown
 The library respects standard OpenTelemetry environment variables:
 
 - `OTEL_SERVICE_NAME` - Service name for resource attribution
-- `OTEL_EXPORTER_OTLP_INSECURE` - Skip TLS verification (development only)
+- `OTEL_EXPORTER_OTLP_INSECURE` - HTTP exporters: plaintext HTTP when the endpoint has no scheme. gRPC: TLS without certificate verification. Development only
 - `OTEL_EXPORTER_OTLP_CERTIFICATE` - CA certificate path
 - `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` - Client certificate path
 - `OTEL_EXPORTER_OTLP_CLIENT_KEY` - Client key path

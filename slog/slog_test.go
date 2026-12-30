@@ -9,6 +9,8 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/sdk/instrumentation"
+	"go.opentelemetry.io/otel/sdk/resource"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -212,21 +214,35 @@ func attributesEqual(a, b []slog.Attr) bool {
 	return true
 }
 
-// mockReadOnlySpan implements sdktrace.ReadOnlySpan for testing
+// mockReadOnlySpan implements both trace.Span (through mockSpan) and sdktrace.ReadOnlySpan.
+// The embedded nil sdktrace.ReadOnlySpan supplies the methods the handler does not read
+// (and the unexported marker method); calling one of them panics.
 type mockReadOnlySpan struct {
 	mockSpan
+	sdktrace.ReadOnlySpan
 	name       string
 	spanKind   trace.SpanKind
 	attributes []attribute.KeyValue
-	resource   interface{}
+	resource   *resource.Resource
 	startTime  time.Time
 	scope      instrumentation.Scope
 }
 
-func (s *mockReadOnlySpan) Name() string                                { return s.name }
-func (s *mockReadOnlySpan) SpanKind() trace.SpanKind                    { return s.spanKind }
-func (s *mockReadOnlySpan) Attributes() []attribute.KeyValue            { return s.attributes }
-func (s *mockReadOnlySpan) Resource() interface{}                       { return s.resource }
+// Both embedded types declare SpanContext, so the choice must be explicit.
+func (s *mockReadOnlySpan) SpanContext() trace.SpanContext { return s.mockSpan.SpanContext() }
+
+var _ sdktrace.ReadOnlySpan = (*mockReadOnlySpan)(nil)
+var _ trace.Span = (*mockReadOnlySpan)(nil)
+
+func (s *mockReadOnlySpan) Name() string                     { return s.name }
+func (s *mockReadOnlySpan) SpanKind() trace.SpanKind         { return s.spanKind }
+func (s *mockReadOnlySpan) Attributes() []attribute.KeyValue { return s.attributes }
+func (s *mockReadOnlySpan) Resource() *resource.Resource {
+	if s.resource == nil {
+		return resource.Empty()
+	}
+	return s.resource
+}
 func (s *mockReadOnlySpan) StartTime() time.Time                        { return s.startTime }
 func (s *mockReadOnlySpan) InstrumentationScope() instrumentation.Scope { return s.scope }
 
@@ -312,6 +328,29 @@ func TestTracingHandler_HandleWithReadOnlySpan(t *testing.T) {
 	err := th.Handle(ctx, record)
 	if err != nil {
 		t.Errorf("Handle() error = %v", err)
+	}
+
+	// The ReadOnlySpan branch must add the span name and attributes to the record.
+	got := map[string]slog.Value{}
+	baseHandler.lastRecord.Attrs(func(a slog.Attr) bool {
+		got[a.Key] = a.Value
+		return true
+	})
+	if v, ok := got["SpanName"]; !ok || v.String() != "test-span" {
+		t.Errorf("SpanName = %v, want test-span", v)
+	}
+	attrs, ok := got["Attributes"]
+	if !ok || attrs.Kind() != slog.KindGroup {
+		t.Fatalf("Attributes group missing: %v", got)
+	}
+	found := false
+	for _, a := range attrs.Group() {
+		if a.Key == "test.attr" && a.Value.String() == "test.value" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("test.attr not in the Attributes group: %v", attrs)
 	}
 }
 

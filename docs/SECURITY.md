@@ -97,7 +97,7 @@ Use environment variables for configuration:
 
 | Environment Variable | Description | Example |
 |---------------------|-------------|---------|
-| `OTEL_EXPORTER_OTLP_INSECURE` | Set to "true" to disable TLS (development only) | `false` |
+| `OTEL_EXPORTER_OTLP_INSECURE` | HTTP exporters: plaintext HTTP when the endpoint has no scheme. gRPC: TLS without certificate verification. An `https://` endpoint always uses TLS. Development only | `false` |
 | `OTEL_EXPORTER_OTLP_CERTIFICATE` | Path to CA certificate file | `/etc/ssl/certs/ca.crt` |
 | `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` | Path to client certificate file | `/etc/ssl/certs/client.crt` |
 | `OTEL_EXPORTER_OTLP_CLIENT_KEY` | Path to client key file | `/etc/ssl/private/client.key` |
