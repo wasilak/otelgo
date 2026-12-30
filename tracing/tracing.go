@@ -2,7 +2,9 @@ package tracing
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"dario.cat/mergo"
@@ -149,9 +151,7 @@ func Init(ctx context.Context, config Config) (context.Context, *trace.TracerPro
 	}
 
 	// Host and runtime metrics follow the merged config, not the package defaults.
-	// shortcut: Init has no public way to hand these providers back, so their readers run until the
-	// process exits unless a later step fails (then they are shut down below). Upgrade by returning them
-	// from a new API in the next major version.
+	// The providers are tied to the tracer provider returned below, see ShutdownMetrics.
 	var metricProviders []*sdkmetric.MeterProvider
 	shutdownMetrics := func() {
 		for _, mp := range metricProviders {
@@ -184,6 +184,8 @@ func Init(ctx context.Context, config Config) (context.Context, *trace.TracerPro
 		trace.WithResource(res),
 	)
 
+	registerMetricProviders(traceProvider, metricProviders)
+
 	// Set the global trace provider
 	otel.SetTracerProvider(traceProvider)
 
@@ -195,6 +197,7 @@ func Init(ctx context.Context, config Config) (context.Context, *trace.TracerPro
 }
 
 // Shutdown gracefully shuts down the tracer provider and flushes any pending spans.
+// It also shuts down the host and runtime metric providers that Init started (see ShutdownMetrics).
 // It should be called when the application is terminating to ensure all traces are exported.
 //
 // Parameters:
@@ -213,5 +216,51 @@ func Init(ctx context.Context, config Config) (context.Context, *trace.TracerPro
 //	}
 //	defer tracing.Shutdown(ctx, provider)
 func Shutdown(ctx context.Context, traceProvider *trace.TracerProvider) error {
-	return traceProvider.Shutdown(ctx)
+	metricsErr := ShutdownMetrics(ctx, traceProvider)
+
+	return errors.Join(traceProvider.Shutdown(ctx), metricsErr)
+}
+
+// providersByTracer holds the host and runtime metric providers that Init started, keyed by the tracer
+// provider it returned. They have no other owner, so without this their readers would run until exit.
+var (
+	metricProvidersMu sync.Mutex
+	providersByTracer = map[*trace.TracerProvider][]*sdkmetric.MeterProvider{}
+)
+
+func registerMetricProviders(traceProvider *trace.TracerProvider, providers []*sdkmetric.MeterProvider) {
+	if len(providers) == 0 {
+		return
+	}
+
+	metricProvidersMu.Lock()
+	defer metricProvidersMu.Unlock()
+
+	providersByTracer[traceProvider] = providers
+}
+
+// ShutdownMetrics shuts down the host and runtime metric providers that Init started for
+// traceProvider and flushes their last readings. It does nothing when Init started none, when
+// traceProvider is nil, or when they are already shut down, so it is safe to call more than once.
+//
+// Shutdown calls it for you. Call it directly only to stop the metrics while keeping the tracer provider.
+//
+// Parameters:
+//   - ctx: The context for controlling shutdown timeout
+//   - traceProvider: The provider returned by Init
+//
+// Returns:
+//   - error: All shutdown errors joined, nil if there were none
+func ShutdownMetrics(ctx context.Context, traceProvider *trace.TracerProvider) error {
+	metricProvidersMu.Lock()
+	providers := providersByTracer[traceProvider]
+	delete(providersByTracer, traceProvider)
+	metricProvidersMu.Unlock()
+
+	var errs []error
+	for _, mp := range providers {
+		errs = append(errs, mp.Shutdown(ctx))
+	}
+
+	return errors.Join(errs...)
 }

@@ -16,6 +16,8 @@ func TestInit(t *testing.T) {
 	// Set test environment
 	t.Setenv("OTEL_SERVICE_NAME", "test-service")
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
+	// Metrics are started too when enabled, so they need an endpoint to export to.
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", testcollector.NewHTTP(t, false).URL)
 
 	tests := []struct {
 		name    string
@@ -124,6 +126,8 @@ func TestInitWithTLSValidation(t *testing.T) {
 	// Set test environment
 	t.Setenv("OTEL_SERVICE_NAME", "test-service")
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
+	// Metrics are started too when enabled, so they need an endpoint to export to.
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", testcollector.NewHTTP(t, false).URL)
 
 	tests := []struct {
 		name    string
@@ -216,6 +220,8 @@ func TestInitBackwardCompatibility(t *testing.T) {
 	// Set test environment
 	t.Setenv("OTEL_SERVICE_NAME", "test-service")
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http")
+	// Metrics are started too when enabled, so they need an endpoint to export to.
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", testcollector.NewHTTP(t, false).URL)
 
 	ctx := t.Context()
 	config := Config{

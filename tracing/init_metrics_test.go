@@ -28,7 +28,7 @@ func TestInitStartsOptionalMetrics(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Init() error = %v", err)
 			}
-			t.Cleanup(func() { _ = provider.Shutdown(ctx) })
+			t.Cleanup(func() { _ = Shutdown(ctx, provider) })
 
 			eventually(t, func() bool { return collector.Seen(path) }, "Init did not start "+tt.name+" metrics")
 		})
@@ -49,7 +49,7 @@ func TestInitDoesNotStartMetricsByDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Init() error = %v", err)
 	}
-	t.Cleanup(func() { _ = provider.Shutdown(ctx) })
+	t.Cleanup(func() { _ = Shutdown(ctx, provider) })
 
 	time.Sleep(200 * time.Millisecond)
 	if collector.Seen(path) {
@@ -78,7 +78,7 @@ func TestInitReturnsMetricsSetupError(t *testing.T) {
 
 			_, provider, err := Init(t.Context(), tt.cfg)
 			if err == nil {
-				_ = provider.Shutdown(t.Context())
+				_ = Shutdown(t.Context(), provider)
 				t.Fatal("expected an error")
 			}
 			if provider != nil {

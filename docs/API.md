@@ -354,7 +354,7 @@ defer tracing.Shutdown(ctx, provider)
 
 #### `Shutdown(ctx context.Context, tracerProvider *trace.TracerProvider) error`
 
-Shuts down the tracer provider and flushes any pending spans. Should be called when the application is terminating to ensure all traces are exported.
+Shuts down the tracer provider and flushes any pending spans. Should be called when the application is terminating to ensure all traces are exported. It also shuts down the host and runtime metric providers that `Init` started, so their readers stop and their last readings are flushed.
 
 **Parameters:**
 - `ctx`: The context for controlling shutdown timeout
@@ -370,6 +370,32 @@ defer func() {
         log.Printf("failed to shutdown provider: %v", err)
     }
 }()
+```
+
+#### `ShutdownMetrics(ctx context.Context, tracerProvider *trace.TracerProvider) error`
+
+Shuts down only the host and runtime metric providers that `Init` started for `tracerProvider`, and flushes their last readings. `Shutdown` already calls it, so use it directly only to stop the metrics while the tracer provider keeps running.
+
+It does nothing when no metrics were started, when `tracerProvider` is nil, or when they are already shut down, so you can call it more than once. Metrics started by another `Init` call are not affected.
+
+**Parameters:**
+- `ctx`: The context for controlling shutdown timeout
+- `tracerProvider`: The provider returned by `Init`
+
+**Returns:**
+- `error`: All shutdown errors joined, nil if there were none
+
+**Example:**
+```go
+ctx, provider, err := tracing.Init(ctx, tracing.Config{HostMetricsEnabled: true})
+if err != nil {
+    log.Fatal(err)
+}
+
+// Later, stop the metrics but keep tracing:
+if err := tracing.ShutdownMetrics(ctx, provider); err != nil {
+    log.Printf("failed to shut down metrics: %v", err)
+}
 ```
 
 ### Tracing Builder Pattern
