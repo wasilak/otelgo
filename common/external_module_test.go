@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -21,8 +22,20 @@ func TestPublicTLSAPIUsableFromExternalModule(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Start from the repo's own go.mod and go.sum so the module graph needs only
+	// what the repo already downloaded (GOPROXY=off).
+	repoMod, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	repoSum, err := os.ReadFile(filepath.Join(root, "go.sum"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	dir := t.TempDir()
-	gomod := "module example.com/ext\n\ngo 1.27.5\n\nrequire github.com/wasilak/otelgo v0.0.0\n\nreplace github.com/wasilak/otelgo => " + root + "\n"
+	gomod := strings.Replace(string(repoMod), "module github.com/wasilak/otelgo", "module example.com/ext", 1) +
+		"\nrequire github.com/wasilak/otelgo v0.0.0\n\nreplace github.com/wasilak/otelgo => " + root + "\n"
 	src := `package main
 
 import (
@@ -42,7 +55,7 @@ func main() {
 	_ = metrics.NewBuilder().WithTLS(tls)
 }
 `
-	for name, content := range map[string]string{"go.mod": gomod, "main.go": src} {
+	for name, content := range map[string]string{"go.mod": gomod, "go.sum": string(repoSum), "main.go": src} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
