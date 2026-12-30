@@ -24,14 +24,14 @@ The otelgo library provides flexible configuration options for OpenTelemetry log
 | Field | Type | Description | Default |
 |-------|------|-------------|---------|
 | `Attributes` | `[]attribute.KeyValue` | Additional attributes to include in log records | Service name and version | 
-| `TLS` | `*internal.TLSConfig` | TLS configuration for secure connections | Secure by default |
+| `TLS` | `*common.TLSConfig` | TLS configuration for secure connections | Secure by default |
 
 #### Example Configuration
 
 ```go
 import (
     "github.com/wasilak/otelgo/logs"
-    "github.com/wasilak/otelgo/internal"
+    "github.com/wasilak/otelgo/common"
     "go.opentelemetry.io/otel/attribute"
 )
 
@@ -41,7 +41,7 @@ config := logs.OtelGoLogsConfig{
         attribute.String("service.name", "my-service"),
         attribute.String("service.version", "1.0.0"),
     },
-    TLS: &internal.TLSConfig{
+    TLS: &common.TLSConfig{
         CACertPath: "/path/to/ca-cert.pem",
         ServerName: "otel-collector.example.com",
     },
@@ -55,14 +55,14 @@ config := logs.OtelGoLogsConfig{
 | Field | Type | Description | Default |
 |-------|------|-------------|---------|
 | `Attributes` | `[]attribute.KeyValue` | Additional attributes to include in metric resource | Service name and version |
-| `TLS` | `*internal.TLSConfig` | TLS configuration for secure connections | Secure by default |
+| `TLS` | `*common.TLSConfig` | TLS configuration for secure connections | Secure by default |
 
 #### Example Configuration
 
 ```go
 import (
     "github.com/wasilak/otelgo/metrics"
-    "github.com/wasilak/otelgo/internal"
+    "github.com/wasilak/otelgo/common"
     "go.opentelemetry.io/otel/attribute"
 )
 
@@ -71,7 +71,7 @@ config := metrics.OtelGoMetricsConfig{
         attribute.String("region", "us-east-1"),
         attribute.String("deployment", "prod-blue"),
     },
-    TLS: &internal.TLSConfig{
+    TLS: &common.TLSConfig{
         Insecure: false,  // Do NOT set to true in production
     },
 }
@@ -87,14 +87,14 @@ config := metrics.OtelGoMetricsConfig{
 | `HostMetricsInterval` | `time.Duration` | Interval between host metric collections | `2 * time.Second` |
 | `RuntimeMetricsEnabled` | `bool` | Enable collection of Go runtime metrics | `false` |
 | `RuntimeMetricsInterval` | `time.Duration` | Interval between runtime metric collections | `2 * time.Second` |
-| `TLS` | `*internal.TLSConfig` | TLS configuration for secure connections | Secure by default |
+| `TLS` | `*common.TLSConfig` | TLS configuration for secure connections | Secure by default |
 
 #### Example Configuration
 
 ```go
 import (
     "github.com/wasilak/otelgo/tracing"
-    "github.com/wasilak/otelgo/internal"
+    "github.com/wasilak/otelgo/common"
     "time"
 )
 
@@ -103,7 +103,7 @@ config := tracing.Config{
     HostMetricsInterval:   5 * time.Second,
     RuntimeMetricsEnabled: true,
     RuntimeMetricsInterval: 10 * time.Second,
-    TLS: &internal.TLSConfig{
+    TLS: &common.TLSConfig{
         ClientCertPath: "/path/to/client-cert.pem",
         ClientKeyPath:  "/path/to/client-key.pem",
     },
@@ -116,10 +116,10 @@ config := tracing.Config{
 
 | Variable | Description | Valid Values | Default |
 |----------|-------------|--------------|---------|
-| `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL` | Protocol for logs export | `http`/`grpc` | `grpc` |
-| `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL` | Protocol for metrics export | `http`/`grpc` | `grpc` |
-| `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` | Protocol for traces export | `http`/`grpc` | `grpc` |
-| `OTEL_EXPORTER_OTLP_PROTOCOL` | General protocol fallback (when specific not set) | `http`/`grpc` | - |
+| `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL` | Protocol for logs export | `http`/`grpc` | `http` |
+| `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL` | Protocol for metrics export | `http`/`grpc` | `http` |
+| `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` | Protocol for traces export | `http`/`grpc` | `http` |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | General protocol fallback (when specific not set) | `http`/`grpc` | - (unset: HTTP) |
 
 ### Endpoint Configuration
 
@@ -205,7 +205,7 @@ ctx, provider, err = metrics.NewBuilder().
         attribute.String("team", "backend"),
         attribute.Float64("sla", 0.999),
     ).
-    WithTLS(&internal.TLSConfig{
+    WithTLS(&common.TLSConfig{
         CACertPath: "/secure/path/ca-cert.pem",
         ServerName: "metrics-collector.example.com",
     }).
@@ -229,7 +229,7 @@ ctx := context.Background()
 ctx, provider, err := tracing.NewBuilder().
     WithHostMetrics(true, 5*time.Second).
     WithRuntimeMetrics(true, 10*time.Second).
-    WithTLS(&internal.TLSConfig{
+    WithTLS(&common.TLSConfig{
         ClientCertPath: "/client/cert.pem",
         ClientKeyPath:  "/client/key.pem",
     }).
@@ -316,6 +316,7 @@ defer tracing.Shutdown(ctx, traceProvider)
 import (
     "context"
     "time"
+    "github.com/wasilak/otelgo/common"
     "github.com/wasilak/otelgo/tracing"
 )
 
@@ -325,17 +326,12 @@ ctx := context.Background()
 ctx, provider, err := tracing.NewBuilder().
     WithHostMetrics(true, 30*time.Second).      // Monitor host resources
     WithRuntimeMetrics(true, 15*time.Second).   // Monitor Go runtime
-    WithTLS(&internal.TLSConfig{
+    WithTLS(&common.TLSConfig{
         CACertPath:     "/secure/certs/ca.pem",
         ClientCertPath: "/secure/certs/client.pem",
         ClientKeyPath:  "/secure/certs/client-key.pem",
         ServerName:     "prod-collector.example.com",
     }).
-    WithAttributes(
-        attribute.String("environment", "production"),
-        attribute.String("region", "us-west-2"),
-        attribute.Bool("monitoring.enabled", true),
-    ).
     Build(ctx)
 
 if err != nil {
@@ -351,23 +347,23 @@ defer tracing.Shutdown(ctx, provider)
 import (
     "os"
     "github.com/wasilak/otelgo/logs"
-    "github.com/wasilak/otelgo/internal"
+    "github.com/wasilak/otelgo/common"
 )
 
 // Environment-specific configuration
 env := os.Getenv("ENVIRONMENT")
 
-var tlsConfig *internal.TLSConfig
+var tlsConfig *common.TLSConfig
 switch env {
 case "development":
-    tlsConfig = &internal.TLSConfig{Insecure: true}
+    tlsConfig = &common.TLSConfig{Insecure: true}
 case "staging":
-    tlsConfig = &internal.TLSConfig{
+    tlsConfig = &common.TLSConfig{
         CACertPath: "/staging/certs/ca.pem",
         ServerName: "staging-collector.example.com",
     }
 case "production":
-    tlsConfig = &internal.TLSConfig{
+    tlsConfig = &common.TLSConfig{
         CACertPath:     "/prod/certs/ca.pem",
         ClientCertPath: "/prod/certs/client.pem",
         ClientKeyPath:  "/prod/certs/client-key.pem",
@@ -404,7 +400,7 @@ if env := os.Getenv("ENVIRONMENT"); env != "" {
 
 config := logs.OtelGoLogsConfig{
     Attributes: attrs,
-    TLS: &internal.TLSConfig{
+    TLS: &common.TLSConfig{
         ServerName: os.Getenv("OTEL_SERVER_NAME"),
     },
 }
@@ -421,7 +417,7 @@ config := logs.OtelGoLogsConfig{
     Attributes: []attribute.KeyValue{
         // ... attributes
     },
-    TLS: &internal.TLSConfig{
+    TLS: &common.TLSConfig{
         // ... TLS config
     },
 }
@@ -435,7 +431,7 @@ ctx, provider, err := logs.NewBuilder().
     WithAttributes(
         // ... attributes
     ).
-    WithTLS(&internal.TLSConfig{
+    WithTLS(&common.TLSConfig{
         // ... TLS config
     }).
     Build(ctx)

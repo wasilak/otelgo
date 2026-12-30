@@ -22,11 +22,11 @@ All packages (logs, metrics, tracing) support TLS configuration through the `TLS
 import (
     "context"
     "github.com/wasilak/otelgo/logs"
-    "github.com/wasilak/otelgo/internal"
+    "github.com/wasilak/otelgo/common"
 )
 
 config := logs.OtelGoLogsConfig{
-    TLS: &internal.TLSConfig{
+    TLS: &common.TLSConfig{
         Insecure:   false,                    // Set to true only for development
         CACertPath: "/path/to/ca-cert.pem",  // Path to CA certificate
         ServerName: "my-otel-collector.com", // Override server name for SNI
@@ -45,7 +45,7 @@ For mutual TLS (client certificate authentication):
 
 ```go
 config := logs.OtelGoLogsConfig{
-    TLS: &internal.TLSConfig{
+    TLS: &common.TLSConfig{
         ClientCertPath: "/path/to/client-cert.pem",
         ClientKeyPath:  "/path/to/client-key.pem",
         CACertPath:     "/path/to/ca-cert.pem",
@@ -184,7 +184,7 @@ ctx, provider, _ := logs.Init(ctx, config) // Don't do this!
 
 ```go
 config := logs.OtelGoLogsConfig{
-    TLS: &internal.TLSConfig{
+    TLS: &common.TLSConfig{
         Insecure:       false,
         CACertPath:     "/secure-path/ca-cert.pem",
         ClientCertPath: "/secure-path/client-cert.pem",
@@ -202,7 +202,7 @@ config := logs.OtelGoLogsConfig{
 
 ```go
 config := logs.OtelGoLogsConfig{
-    TLS: &internal.TLSConfig{
+    TLS: &common.TLSConfig{
         Insecure: true, // Only in development!
     },
 }

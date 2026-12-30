@@ -71,14 +71,14 @@ Before diving into specific troubleshooting, gather information about your issue
    ```go
    // Only for development/debugging!
    config := logs.OtelGoLogsConfig{
-       TLS: &internal.TLSConfig{Insecure: true},
+       TLS: &common.TLSConfig{Insecure: true},
    }
    ```
 
 2. **Provide proper CA certificate**:
    ```go
    config := logs.OtelGoLogsConfig{
-       TLS: &internal.TLSConfig{
+       TLS: &common.TLSConfig{
            CACertPath: "/path/to/ca-cert.pem",  // Path to CA cert
            ServerName: "collector.example.com",  // Required if using IP address
        },
@@ -129,7 +129,7 @@ Before diving into specific troubleshooting, gather information about your issue
    // Correct usage - each method returns the builder
    ctx, provider, err := logs.NewBuilder().
        WithAttributes(attribute.String("env", "production")).
-       WithTLS(&internal.TLSConfig{
+       WithTLS(&common.TLSConfig{
            Insecure: true,  // Development only!
        }).
        Build(ctx)
@@ -138,7 +138,7 @@ Before diving into specific troubleshooting, gather information about your issue
 2. **Verify import paths**:
    ```go
    import "github.com/wasilak/otelgo/logs"  // Make sure import is correct
-   import "github.com/wasilak/otelgo/internal"
+   import "github.com/wasilak/otelgo/common"
    ```
 
 ## Error Messages and Solutions
@@ -221,18 +221,18 @@ Before diving into specific troubleshooting, gather information about your issue
 1. **Review TLS configuration**:
    ```go
    // Don't do this:
-   &internal.TLSConfig{
+   &common.TLSConfig{
        Insecure: true,
        CACertPath: "/some/path",  // This conflicts with Insecure: true
    }
    
    // Do this instead:
-   &internal.TLSConfig{
+   &common.TLSConfig{
        Insecure: true,
        // Don't set CACertPath when Insecure is true
    }
    // OR
-   &internal.TLSConfig{
+   &common.TLSConfig{
        CACertPath: "/proper/ca/path",  // Only if Insecure is false
        Insecure: false,
    }
@@ -398,7 +398,7 @@ fmt.Printf("Protocol: %s\n", os.Getenv("OTEL_EXPORTER_OTLP_LOGS_PROTOCOL"))
 1. **Provide both client certificate and key**:
    ```go
    config := logs.OtelGoLogsConfig{
-       TLS: &internal.TLSConfig{
+       TLS: &common.TLSConfig{
            ClientCertPath: "/path/to/client.cert",
            ClientKeyPath:  "/path/to/client.key",
            CACertPath:     "/path/to/ca.cert",

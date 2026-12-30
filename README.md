@@ -96,7 +96,7 @@ All packages support fluent builder APIs for clean, readable configuration:
 // Logs with custom attributes and TLS
 _, logProvider, _ := logs.NewBuilder().
     WithAttributes(attribute.String("env", "production")).
-    WithTLS(&internal.TLSConfig{
+    WithTLS(&common.TLSConfig{
         CACertPath: "/path/to/ca.pem",
         ServerName: "collector.example.com",
     }).
@@ -110,9 +110,9 @@ _, metricProvider, _ := metrics.NewBuilder().
 
 // Tracing with host/runtime metrics and TLS
 _, traceProvider, _ := tracing.NewBuilder().
-    WithHostMetricsEnabled(true).
-    WithRuntimeMetricsEnabled(true).
-    WithTLS(&internal.TLSConfig{
+    WithHostMetrics(true, 5*time.Second).
+    WithRuntimeMetrics(true, 5*time.Second).
+    WithTLS(&common.TLSConfig{
         ClientCertPath: "/path/to/client-cert.pem",
         ClientKeyPath:  "/path/to/client-key.pem",
     }).

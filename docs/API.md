@@ -40,7 +40,7 @@ Configuration for OpenTelemetry logs.
 
 **Fields:**
 - `Attributes []attribute.KeyValue`: Attributes specifies the attributes to be added to the logger resource. Default is an empty slice.
-- `TLS *internal.TLSConfig`: TLS specifies the TLS configuration for exporters. Default is nil.
+- `TLS *common.TLSConfig`: TLS specifies the TLS configuration for exporters. Default is nil.
 
 #### `OtelGoLogsConfig`
 
@@ -123,12 +123,12 @@ Sets the attributes to be added to the logger resource. This method can be chain
 **Returns:**
 - `*LogsBuilder`: The same builder instance for method chaining
 
-#### `(*LogsBuilder) WithTLS(tlsConfig *internal.TLSConfig) *LogsBuilder`
+#### `(*LogsBuilder) WithTLS(tlsConfig *common.TLSConfig) *LogsBuilder`
 
 Sets the TLS configuration for the logger exporter. Use this for custom TLS settings.
 
 **Parameters:**
-- `tlsConfig *internal.TLSConfig`: The TLS configuration to use
+- `tlsConfig *common.TLSConfig`: The TLS configuration to use
 
 **Returns:**
 - `*LogsBuilder`: The same builder instance for method chaining
@@ -176,7 +176,7 @@ Configuration for OpenTelemetry metrics.
 
 **Fields:**
 - `Attributes []attribute.KeyValue`: Attributes specifies the attributes to be added to the metric resource. Default is an empty slice.
-- `TLS *internal.TLSConfig`: TLS specifies the TLS configuration for exporters. Default is nil.
+- `TLS *common.TLSConfig`: TLS specifies the TLS configuration for exporters. Default is nil.
 
 ### Public Functions
 
@@ -255,12 +255,12 @@ Sets the attributes to be added to the metric resource. This method can be chain
 **Returns:**
 - `*MetricsBuilder`: The same builder instance for method chaining
 
-#### `(*MetricsBuilder) WithTLS(tlsConfig *internal.TLSConfig) *MetricsBuilder`
+#### `(*MetricsBuilder) WithTLS(tlsConfig *common.TLSConfig) *MetricsBuilder`
 
 Sets the TLS configuration for the metrics exporter. Use this for custom TLS settings.
 
 **Parameters:**
-- `tlsConfig *internal.TLSConfig`: The TLS configuration to use
+- `tlsConfig *common.TLSConfig`: The TLS configuration to use
 
 **Returns:**
 - `*MetricsBuilder`: The same builder instance for method chaining
@@ -311,7 +311,7 @@ Configuration for OpenTelemetry tracing.
 - `HostMetricsInterval time.Duration`: Specifies the interval at which host metrics are collected. Default is 2 seconds.
 - `RuntimeMetricsEnabled bool`: Specifies whether runtime metrics are enabled. Default is false.
 - `RuntimeMetricsInterval time.Duration`: Specifies the interval at which runtime metrics are collected. Default is 2 seconds.
-- `TLS *internal.TLSConfig`: TLS specifies the TLS configuration for exporters. Default is nil.
+- `TLS *common.TLSConfig`: TLS specifies the TLS configuration for exporters. Default is nil.
 
 ### Public Functions
 
@@ -429,12 +429,12 @@ Enables or disables runtime metrics collection with the specified interval.
 **Returns:**
 - `*TracingBuilder`: The same builder instance for method chaining
 
-#### `(*TracingBuilder) WithTLS(tlsConfig *internal.TLSConfig) *TracingBuilder`
+#### `(*TracingBuilder) WithTLS(tlsConfig *common.TLSConfig) *TracingBuilder`
 
 Sets the TLS configuration for the tracing exporter. Use this for custom TLS settings.
 
 **Parameters:**
-- `tlsConfig *internal.TLSConfig`: The TLS configuration to use
+- `tlsConfig *common.TLSConfig`: The TLS configuration to use
 
 **Returns:**
 - `*TracingBuilder`: The same builder instance for method chaining
@@ -497,14 +497,14 @@ Creates a new TracingHandler that wraps the provided slog.Handler. If the provid
 import (
     "log/slog"
     "os"
-    "github.com/wasilak/otelgo/slog"
+    otelslog "github.com/wasilak/otelgo/slog"
 )
 
 // Create a base handler
 baseHandler := slog.NewJSONHandler(os.Stdout, nil)
 
 // Wrap with tracing information
-tracingHandler := slog.NewTracingHandler(baseHandler)
+tracingHandler := otelslog.NewTracingHandler(baseHandler)
 logger := slog.New(tracingHandler)
 
 // When logging within a trace context, logs will include trace/span information
