@@ -12,6 +12,7 @@ OpenTelemetry library that unifies how Go applications implement OpenTelemetry f
 - **Host Metrics**: Collection of system-level metrics (CPU, memory, disk, network)
 - **Runtime Metrics**: Go runtime metrics (GC, memory, goroutines, etc.)
 - **Slog Integration**: Structured logging through Go's slog package
+- **HTTP Metrics**: `httpmetrics` middleware for net/http and a recorder for gin, echo and fiber
 - **Builder Pattern**: Fluent APIs for easy configuration (logs.NewBuilder(), metrics.NewBuilder(), tracing.NewBuilder())
 - **TLS Support**: Secure connections with comprehensive TLS configuration and validation
 - **Thread Safety**: Safe for concurrent initialization and use
@@ -66,6 +67,7 @@ func main() {
 - [Configuration Guide](docs/CONFIGURATION.md) - All configuration options, environment variables, and builder patterns
 - [Troubleshooting Guide](docs/TROUBLESHOOTING.md) - Common issues, error handling, debugging techniques
 - [API Reference](docs/API.md) - Complete API documentation for all public interfaces
+- [Web frameworks](docs/FRAMEWORKS.md) - HTTP request metrics for net/http, chi, gorilla, gin, echo and fiber
 
 ## Configuration
 
@@ -140,6 +142,7 @@ Working examples are provided in the [examples/](examples/) directory:
 - [Client Certificate example](examples/client-cert/client-cert.go) - Mutual TLS setup
 - [Error Handling example](examples/error-handling/error-handling.go) - Proper error handling
 - [Concurrent Initialization example](examples/concurrent-init/concurrent-init.go) - Thread-safe usage patterns
+- [HTTP metrics example](examples/http-metrics/http-metrics.go) - Request duration metrics with `httpmetrics`
 
 ## License
 
