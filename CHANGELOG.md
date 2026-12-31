@@ -2,7 +2,7 @@
 
 All notable changes to the otelgo library will be documented in this file.
 
-## [Unreleased]
+## [v1.8.0] - 2026-12-31
 
 - Add package `httpmetrics`: `http.server.request.duration` for net/http (`Middleware`, `PatternRoute`) and for other frameworks (`Recorder`).
 - Add `docs/FRAMEWORKS.md` (net/http, chi, gorilla, gin, echo, fiber) and `examples/http-metrics`.
