@@ -1,0 +1,120 @@
+# Web frameworks
+
+`httpmetrics` records the OpenTelemetry metric `http.server.request.duration` (seconds, with `http.request.method`, `http.route` and `http.response.status_code`). It has two parts:
+
+- `httpmetrics.Middleware(route)` is plain `net/http` middleware. Use it where the router exposes the route template through `*http.Request`.
+- `httpmetrics.NewRecorder()` and `Record(...)` are for frameworks that keep the route in their own context. You write a short middleware that calls `Record`.
+
+Both use the global meter provider, which `metrics.Init` installs. Pass `httpmetrics.WithMeterProvider(...)` to use another.
+
+`http.route` is the route **template** (`/users/{id}`), never the raw path. A request that matches no route has no `http.route` attribute. Methods outside the standard set are recorded as `_OTHER`. Both keep the number of series bounded.
+
+Set up the providers once, and shut them down at exit (see the [README](../README.md)):
+
+```go
+_, meterProvider, _ := metrics.NewBuilder().Build(ctx)
+defer metrics.Shutdown(ctx, meterProvider)
+```
+
+The snippets below compile against these versions: gin 1.x, echo v4, chi v5, gorilla/mux 1.x, fiber v2.
+
+## net/http (Go 1.23+)
+
+```go
+handler := httpmetrics.Middleware(httpmetrics.PatternRoute)(mux)
+```
+
+Runnable: [`examples/http-metrics`](../examples/http-metrics).
+
+## chi
+
+```go
+func chiRoute(r *http.Request) string {
+	if rc := chi.RouteContext(r.Context()); rc != nil {
+		return rc.RoutePattern() // read after the handler ran, so the match is known
+	}
+	return ""
+}
+
+r := chi.NewRouter()
+r.Use(httpmetrics.Middleware(chiRoute))
+```
+
+## gorilla/mux
+
+```go
+func gorillaRoute(r *http.Request) string {
+	if route := mux.CurrentRoute(r); route != nil {
+		tmpl, _ := route.GetPathTemplate()
+		return tmpl
+	}
+	return ""
+}
+
+r := mux.NewRouter()
+r.Use(httpmetrics.Middleware(gorillaRoute))
+```
+
+## gin
+
+```go
+rec := httpmetrics.NewRecorder()
+
+r := gin.New()
+r.Use(func(c *gin.Context) {
+	start := time.Now()
+	c.Next()
+	rec.Record(c.Request.Context(), c.Request.Method, c.FullPath(), c.Writer.Status(), time.Since(start))
+})
+```
+
+`c.FullPath()` is empty for an unmatched request, which is what `Record` expects.
+
+## echo (v4)
+
+```go
+rec := httpmetrics.NewRecorder()
+
+e := echo.New()
+e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		start := time.Now()
+		err := next(c)
+		if err != nil {
+			c.Error(err) // echo sets the status of a failed request here, so read it after
+		}
+		rec.Record(c.Request().Context(), c.Request().Method, c.Path(), c.Response().Status, time.Since(start))
+		return nil
+	}
+})
+```
+
+## fiber (v2)
+
+```go
+rec := httpmetrics.NewRecorder()
+
+app := fiber.New()
+app.Use(func(c *fiber.Ctx) error {
+	start := time.Now()
+	err := c.Next()
+
+	status := c.Response().StatusCode()
+	if err != nil { // fiber sets the status of a failed request after the middleware
+		status = fiber.StatusInternalServerError
+		var fe *fiber.Error
+		if errors.As(err, &fe) {
+			status = fe.Code
+		}
+	}
+
+	rec.Record(c.UserContext(), c.Method(), c.Route().Path, status, time.Since(start))
+	return err
+})
+```
+
+All five run together, with the same routes, in [go-hello-world](https://github.com/wasilak/go-hello-world).
+
+## Tracing
+
+Traces need a middleware per framework as well. The OpenTelemetry contrib packages `otelgin`, `otelecho`, `otelmux`, `otelchi` and `otelfiber` do that. They use the global tracer provider that `tracing.Init` installs.
