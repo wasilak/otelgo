@@ -38,8 +38,8 @@ jobs:
       - name: Run tests
         run: go test -race -count=1 -timeout 300s ./...
 
-      - name: Test the Echo adapter module
-        working-directory: httpmetrics/echo
+      - name: Test the framework adapter modules
         run: |
-          go vet ./...
-          go test -race -count=1 -timeout 300s ./...
+          for dir in httpmetrics/echo httpmetrics/gin httpmetrics/fiber; do
+            (cd "$dir" && go vet ./... && go test -race -count=1 -timeout 300s ./...) || exit 1
+          done

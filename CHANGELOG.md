@@ -4,7 +4,8 @@ All notable changes to the otelgo library will be documented in this file.
 
 ## [Unreleased]
 
-- Add module `github.com/wasilak/otelgo/httpmetrics/echo` (Echo v5 middleware over `httpmetrics`), released with tags `httpmetrics/echo/vX.Y.Z`. The core module is unchanged.
+- Add modules `github.com/wasilak/otelgo/httpmetrics/echo` (Echo v5), `.../gin` and `.../fiber` (Fiber v3): ready middleware over `httpmetrics`, released with tags `httpmetrics/<name>/vX.Y.Z`. The core module is unchanged.
+- The release workflow no longer marks nested module tags as the latest release.
 
 ## [v1.8.0] - 2026-12-31
 
