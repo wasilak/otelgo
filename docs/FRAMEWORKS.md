@@ -16,7 +16,7 @@ _, meterProvider, _ := metrics.NewBuilder().Build(ctx)
 defer metrics.Shutdown(ctx, meterProvider)
 ```
 
-The snippets below compile against these versions: gin 1.x, echo v4, chi v5, gorilla/mux 1.x, fiber v2. Echo v5 has a ready adapter module (see below).
+The snippets below compile against these versions: gin 1.x, echo v4, chi v5, gorilla/mux 1.x, fiber v2. Echo v5, gin and Fiber v3 have ready adapter modules (see below).
 
 ## net/http (Go 1.23+)
 
@@ -56,6 +56,21 @@ r.Use(httpmetrics.Middleware(gorillaRoute))
 ```
 
 ## gin
+
+Gin has a ready adapter in its own module, so the core module does not depend on Gin:
+
+```sh
+go get github.com/wasilak/otelgo/httpmetrics/gin
+```
+
+```go
+import ginmetrics "github.com/wasilak/otelgo/httpmetrics/gin"
+
+r := gin.New()
+r.Use(ginmetrics.Middleware())
+```
+
+`http.route` is Gin's registered path (`/users/:id`) and is left out when nothing matched. It accepts the `httpmetrics` options, for example `httpmetrics.WithMeterProvider`. Without the module, the same with a `Recorder`:
 
 ```go
 rec := httpmetrics.NewRecorder()
@@ -105,6 +120,23 @@ e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 	}
 })
 ```
+
+## fiber (v3)
+
+Fiber v3 has a ready adapter in its own module, so the core module does not depend on Fiber:
+
+```sh
+go get github.com/wasilak/otelgo/httpmetrics/fiber
+```
+
+```go
+import fibermetrics "github.com/wasilak/otelgo/httpmetrics/fiber"
+
+app := fiber.New()
+app.Use(fibermetrics.Middleware()) // register it before the routes
+```
+
+`http.route` is Fiber's registered path (`/users/:id`) and is left out when no route handled the request. The status of a returned error is read from the error (`*fiber.Error` keeps its code, any other error is 500), which assumes the default error handler.
 
 ## fiber (v2)
 

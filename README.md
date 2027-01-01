@@ -12,7 +12,7 @@ OpenTelemetry library that unifies how Go applications implement OpenTelemetry f
 - **Host Metrics**: Collection of system-level metrics (CPU, memory, disk, network)
 - **Runtime Metrics**: Go runtime metrics (GC, memory, goroutines, etc.)
 - **Slog Integration**: Structured logging through Go's slog package
-- **HTTP Metrics**: `httpmetrics` middleware for net/http and a recorder for gin, echo and fiber, and a ready Echo v5 adapter (`httpmetrics/echo`)
+- **HTTP Metrics**: `httpmetrics` middleware for net/http and a recorder for gin, echo and fiber, and ready adapters for Echo v5, gin and Fiber v3 (`httpmetrics/echo`, `/gin`, `/fiber`)
 - **Builder Pattern**: Fluent APIs for easy configuration (logs.NewBuilder(), metrics.NewBuilder(), tracing.NewBuilder())
 - **TLS Support**: Secure connections with comprehensive TLS configuration and validation
 - **Thread Safety**: Safe for concurrent initialization and use
