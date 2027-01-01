@@ -37,3 +37,9 @@ jobs:
 
       - name: Run tests
         run: go test -race -count=1 -timeout 300s ./...
+
+      - name: Test the Echo adapter module
+        working-directory: httpmetrics/echo
+        run: |
+          go vet ./...
+          go test -race -count=1 -timeout 300s ./...

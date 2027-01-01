@@ -16,7 +16,7 @@ _, meterProvider, _ := metrics.NewBuilder().Build(ctx)
 defer metrics.Shutdown(ctx, meterProvider)
 ```
 
-The snippets below compile against these versions: gin 1.x, echo v4, chi v5, gorilla/mux 1.x, fiber v2.
+The snippets below compile against these versions: gin 1.x, echo v4, chi v5, gorilla/mux 1.x, fiber v2. Echo v5 has a ready adapter module (see below).
 
 ## net/http (Go 1.23+)
 
@@ -69,6 +69,23 @@ r.Use(func(c *gin.Context) {
 ```
 
 `c.FullPath()` is empty for an unmatched request, which is what `Record` expects.
+
+## echo (v5)
+
+Echo v5 has a ready adapter in its own module, so the core module does not depend on Echo:
+
+```sh
+go get github.com/wasilak/otelgo/httpmetrics/echo
+```
+
+```go
+import echometrics "github.com/wasilak/otelgo/httpmetrics/echo"
+
+e := echo.New()
+e.Use(echometrics.Middleware())
+```
+
+`http.route` is Echo's registered path (`/users/:id`) and is left out when nothing matched. The status is the one the client receives, also for a handler that returns an error. It accepts the `httpmetrics` options, for example `httpmetrics.WithMeterProvider`.
 
 ## echo (v4)
 
