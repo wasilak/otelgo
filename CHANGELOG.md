@@ -2,6 +2,10 @@
 
 All notable changes to the otelgo library will be documented in this file.
 
+## [Unreleased]
+
+- Add module `github.com/wasilak/otelgo/httpmetrics/echo` (Echo v5 middleware over `httpmetrics`), released with tags `httpmetrics/echo/vX.Y.Z`. The core module is unchanged.
+
 ## [v1.8.0] - 2026-12-31
 
 - Add package `httpmetrics`: `http.server.request.duration` for net/http (`Middleware`, `PatternRoute`) and for other frameworks (`Recorder`).
